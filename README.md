@@ -1,91 +1,88 @@
-## Optimisation Raw Vault DF6 — Lot 1 : Broadcast ciblé des jointures Spark
+## Optimisation Raw Vault DF6 — Lot 2 : Réutilisation des DataFrames source/Vault
 
-Nous avons terminé la phase 1 d'analyse et de benchmark du moteur d'audit Raw Vault.
+Nous passons à l'implémentation du **lot 2**, après le lot 1 consacré aux broadcasts ciblés.
 
-Nous passons maintenant à l'implémentation du **lot 1 : réduction des shuffles grâce au broadcast ciblé des petits DataFrames**.
+### Objectif
 
-### 1. Contexte et mesures
+Réduire les lectures HDFS/Parquet répétées et les recalculs Spark entre les 13 contrôles du moteur d'audit, sans modifier leur comportement fonctionnel.
 
-Le benchmark du 30/11 a révélé :
+### 1. Contexte mesuré
 
-- 454 Go de shuffle écrit et 476 Go lus sur le run `all`.
-- Des plans Spark utilisant principalement des `SortMergeJoin`.
-- `spark.sql.autoBroadcastJoinThreshold=-1` dans la configuration actuelle.
-- Les objets particulièrement coûteux :
-  - `coursvalmob` : 108,7 Go de shuffle écrit.
-  - `link_position_couru` : 68,8 Go.
-  - `position_quot` : 67,3 Go.
+Le benchmark du 30/11 a identifié :
+- 262 Go de données lues sur le run `all`.
+- 3 009 jobs Spark.
+- Jusqu'à 90 occurrences de scans de `hrv_instrument` dans les plans Spark d'`instrument`.
+- 34 occurrences de scans de certaines tables source/Vault sur `coursvalmob`.
+- Aucun mécanisme de cache partagé actuellement identifié.
 
-L'objectif est de réduire les échanges réseau inutiles sans modifier les résultats des contrôles.
+Attention : distingue les occurrences dans les plans Spark des lectures physiques réellement répétées.
 
 ### 2. Travail demandé
 
-Analyse les jointures actuelles dans `control_logic.py`, notamment :
+Examine principalement `control_logic.py`, `engine.py` et les fonctions de chargement des DataFrames.
 
-- Les jointures source → HUB/LINK/SAT/MAS.
-- Les `left_anti` utilisés pour identifier les anomalies.
-- Les jointures de vérification des clés.
-- Les jointures du diagnostic HDIFF.
+Identifie les DataFrames sources, HUB, LINK, SAT et MAS qui sont reconstruits ou relus plusieurs fois pour un même objet.
 
-Identifie les jointures pour lesquelles un côté est réellement petit et peut être diffusé efficacement aux executors.
+Implémente une stratégie simple de réutilisation :
 
-**Implémente uniquement les broadcast explicites justifiés**, avec `pyspark.sql.functions.broadcast()` lorsque la stratégie de jointure le permet.
+- Mutualiser les DataFrames identiques entre les familles de contrôles.
+- Éviter les appels et transformations redondants lorsque les mêmes données sont nécessaires.
+- Utiliser `persist(StorageLevel.MEMORY_AND_DISK)` uniquement lorsque la réutilisation effective et le coût de recalcul le justifient.
+- Privilégier les DataFrames projetés sur les colonnes utiles lorsque cela reste compatible avec leurs différents consommateurs.
+- Ne pas persister systématiquement les grosses tables `_delta_histo` ou Vault historiques.
+- Ne pas ajouter de `.count()` uniquement pour matérialiser un cache.
+- Gérer correctement la durée de vie des DataFrames persistés, avec `unpersist()` garanti après leur dernière utilisation effective, y compris les actions différées d'écriture des détails.
 
-Critères importants :
-
-- Ne jamais broadcaster une grosse table simplement parce qu'il s'agit d'un HUB ou d'un LINK.
-- Vérifier les volumes connus, les statistiques disponibles ou les limites réellement garanties par le code.
-- Privilégier les petits ensembles de clés et les DataFrames explicitement bornés.
-- Respecter le côté autorisé pour un broadcast selon le type de jointure.
-- Ne pas déclencher des `.count()` supplémentaires sur de gros DataFrames pour déterminer leur taille.
-- Si une jointure ne présente pas de candidat sûr, la laisser inchangée.
+Vérifie particulièrement les traitements `source → SAT/MAS/LINK` et les DataFrames utilisés par plusieurs familles de contrôles.
 
 ### 3. Périmètre strict
 
-**Ce lot concerne exclusivement les stratégies de jointure.**
+**Ce lot concerne uniquement la réutilisation des DataFrames et la réduction des lectures/recalculs associés.**
 
 Ne modifie pas :
-- Les configurations Spark dans le KSH.
-- Le seuil global `spark.sql.autoBroadcastJoinThreshold`.
-- Les règles des 13 contrôles.
-- Les calculs BK/HK/HDIFF et discriminants.
-- La logique du diagnostic HDIFF ou l'enrichissement des BK source.
-- Les schémas des tables `audit_test`, `audit_run`, `audit_result`, `audit_detail`.
-- Le comportement des écritures Hive.
+- Les configurations Spark et le KSH.
+- Les 13 contrôles et leurs règles fonctionnelles.
+- Les BK, HK, HDIFF, discriminants et filtres JSON.
+- Le diagnostic HDIFF et les BK source.
+- Les résultats et les schémas des quatre tables `audit_*`.
+- Les broadcasts introduits dans le lot 1.
 
-Ne commence pas les autres lots : réutilisation/cache des DataFrames, projection de colonnes, réduction des `.count()`, refactorisation des écritures ou tuning des partitions.
+Ne commence pas le lot 3 : suppression ou regroupement des actions `.count()` et réduction du nombre de jobs.
 
-### 4. Tests et validation locale
+Évite toute refactorisation générale.
 
-Après modification :
+### 4. Tests
 
-1. Exécute les tests counting et analyzer existants.
-2. Ajoute des tests ciblés si nécessaire pour vérifier que les jointures optimisées conservent les mêmes résultats, notamment les KO, doublons, NULL et discriminants.
-3. Vérifie les plans Spark locaux avec `explain()` lorsque c'est pertinent pour confirmer les stratégies de jointure.
-4. Assure-toi que les résultats fonctionnels sont inchangés.
+Exécute les suites counting et analyzer existantes.
 
-Ne présente pas les plans ou tests locaux comme une preuve de gain de performance sur YARN.
+Ajoute les tests ciblés nécessaires pour vérifier :
+- L'absence de changement dans les comptages, statuts et anomalies.
+- La bonne réutilisation des DataFrames.
+- L'absence de cache persistant après traitement.
+- La compatibilité avec plusieurs sources et plusieurs familles de contrôles.
+- Le bon fonctionnement des diagnostics KO et des écritures différées.
 
-### 5. Contraintes d'exécution
+Examine les plans Spark locaux afin de vérifier les optimisations réellement introduites, sans présenter cela comme une mesure de gain YARN.
 
-- Ne lance aucun KSH, traitement YARN ou requête Hive.
-- Aucun changement de configuration KSH.
+### 5. Contraintes
+
+- Aucun lancement KSH/YARN/Hive.
+- Aucun changement des configurations de déploiement.
 - Aucun commit, push, packaging ou déploiement.
-- Pas de modification hors périmètre.
-
-Je réaliserai personnellement les exécutions DEV pour comparer les performances avant/après.
+- Aucune modification hors périmètre.
 
 ### 6. Bilan attendu
 
-À la fin, fournis :
+Présente :
 
-1. Les jointures modifiées, avec fichiers et fonctions concernés.
-2. La justification du broadcast pour chaque cas.
-3. Les jointures volontairement laissées inchangées et pourquoi.
-4. Les tests exécutés et leurs résultats.
-5. Les risques éventuels, notamment mémoire executor.
-6. Les objets à relancer prioritairement en DEV pour mesurer les gains.
+1. Les fichiers et fonctions modifiés.
+2. Les DataFrames désormais mutualisés.
+3. Les DataFrames persistés, avec justification du choix.
+4. Le mécanisme de libération des caches.
+5. Les lectures ou recalculs évités et ceux qui restent.
+6. Les tests exécutés et leurs résultats.
+7. Les risques mémoire et les limites de l'optimisation.
 
-Nous comparerons les event logs Spark aux mesures de référence du 30/11 : durée, shuffle read/write, jobs/stages et stratégies `SortMergeJoin` / `BroadcastHashJoin`.
+**Important :** ne cherche pas à supprimer toutes les lectures répétées à n'importe quel prix. Privilégie une optimisation mesurable, simple et sûre.
 
-**Objectif : une optimisation ciblée, mesurable et sans régression fonctionnelle. Ne cherche pas à multiplier les modifications si les petits côtés des jointures ne sont pas suffisamment justifiés.**
+Je lancerai moi-même les tests DEV pour comparer les performances aux event logs de référence du 30/11.
