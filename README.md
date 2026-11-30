@@ -1,45 +1,116 @@
-Je souhaite finaliser l'évolution de nos tables d'audit Raw Vault en supprimant le suffixe `_V2` de leurs noms.
+## Phase 1 — Audit technique et mesure des performances du moteur Raw Vault
 
-**Objectif :** conserver intégralement les schémas et fonctionnalités actuellement implémentés dans les tables V2, mais revenir aux noms physiques historiques :
+Nous commençons le chantier d'optimisation des performances du moteur d'audit DF6.
 
-audit_test_v2 → audit_test
+**Objectif : analyser le fonctionnement réel des traitements PySpark, identifier les opérations coûteuses et préparer un benchmark DEV fiable avant toute modification.**
 
-audit_run_v2 → audit_run
+Travaille sur la version actuelle du dépôt, en tenant compte des dernières évolutions : 13 contrôles, modularisation, diagnostic HDIFF, ajout des BK dans les détails, tables d'audit partitionnées et renommées sans suffixe `_v2`.
 
-audit_result_v2 → audit_result
+### 1. Cartographie du traitement actuel
 
-audit_detail_v2 → audit_detail
+Examine les modules concernés, principalement :
+- `engine.py`
+- `control_logic.py`
+- `config_loader.py`
+- `audit_store.py`
+- `models.py`
+- Les points d'entrée Spark/KSH et les configurations d'exécution.
 
-### Travail demandé
+Retrace le parcours complet d'une exécution, depuis la lecture des configurations jusqu'à l'écriture des résultats Hive.
 
-1. Identifier et modifier toutes les références nécessaires dans le code Python du moteur : constantes, création des tables Hive, écritures Spark, contrôles de compatibilité des schémas et éventuelles lectures internes.
-2. Conserver **strictement les schémas évolués V2** : `source_table_name`, `target_table_name`, `target_physical_table_name`, `uniqueness_columns`, ainsi que tous les autres champs actuels.
-3. Conserver le partitionnement par `run_date` des trois tables `AUDIT_RUN`, `AUDIT_RESULT` et `AUDIT_DETAIL`. `AUDIT_TEST` reste non partitionnée.
-4. Préserver toutes les fonctionnalités récemment développées : 13 contrôles, logique Source → Vault, BK composites, sources multiples, diagnostics HDIFF, enrichissements de `key_values` et comptages.
-5. Conserver les protections actuelles contre les incompatibilités de schémas. Ne pas introduire de migration automatique des anciennes tables.
-6. Mettre à jour uniquement les tests et références directement concernés par le changement de nom.
+Identifie :
+- Les lectures répétées de tables source ou Raw Vault.
+- Les transformations et DataFrames potentiellement recalculés.
+- Les actions Spark (`count`, `collect`, `take`, écritures, etc.).
+- Les `groupBy`, `distinct`, `join`, `left_anti`, fenêtres et `unionByName`.
+- Les opérations déclenchant des shuffles.
+- Les traitements propres au diagnostic HDIFF et à l'enrichissement des BK.
+- Les éventuelles opérations exécutées inutilement lorsqu'aucune anomalie n'est détectée.
 
-### Contexte important
+### 2. Analyse des performances Spark
 
-Je vais **supprimer moi-même manuellement dans Hive DEV** les anciennes tables d'audit ainsi que les tables `_V2`.
+Pour chaque famille de contrôles, identifie les principaux risques de performance.
 
-Après cette suppression, je lancerai moi-même le KSH sur `all` afin de recréer les quatre tables avec leurs noms historiques, mais avec les nouveaux schémas et le partitionnement déjà implémentés.
+Examine particulièrement :
+- Les appels répétés à `.count()` sur les mêmes lignages Spark.
+- Les jointures source/Vault et leurs stratégies.
+- Les recalculs des HK/HDIFF.
+- La réutilisation éventuelle des DataFrames entre contrôles.
+- Les projections de colonnes et la lecture des tables Parquet.
+- Le diagnostic des KO et la limite de 1 000 détails.
+- Les écritures dans `audit_test`, `audit_run`, `audit_result` et `audit_detail`.
+- Les configurations Spark effectivement appliquées, notamment les paramètres de shuffle et de broadcast.
 
-Il ne faut donc pas conserver dans le code une double gestion des tables V1/V2 : **le moteur doit désormais cibler uniquement les quatre noms sans suffixe.**
+Ne considère pas automatiquement qu'un `cache()`, un broadcast ou un `repartition()` serait bénéfique. Justifie chaque piste.
 
-### Contraintes
+### 3. Identifier les optimisations possibles
 
-- Aucun `DROP TABLE`, `ALTER TABLE` ou autre modification physique de Hive.
-- Ne pas exécuter les KSH ni de traitement YARN.
-- Ne pas modifier les règles métier ou les calculs des contrôles.
-- Pas de refactorisation ou d'optimisation supplémentaire.
-- Ne pas intervenir sur le dashboard Streamlit dans ce chantier.
+Classe les améliorations selon :
+- Gain attendu : faible, moyen ou élevé.
+- Complexité d'implémentation.
+- Risque de régression fonctionnelle.
+- Impact sur la mémoire, les shuffles et les lectures HDFS.
+- Facilité de vérification avant/après.
+
+Sépare clairement :
+1. Les problèmes démontrés par le code.
+2. Les problèmes seulement suspectés, nécessitant des mesures YARN.
+3. Les améliorations mineures qui ne méritent pas d'être prioritaires.
+
+Privilégie les changements simples ayant un gain mesurable, sans sur-ingénierie.
+
+### 4. Préparer le benchmark DEV
+
+Examine les logs d'exécution existants et les configurations Spark disponibles dans le dépôt.
+
+Si des métriques réelles sont déjà accessibles, présente-les avec leur provenance.
+
+Sinon, indique précisément comment je pourrai les récupérer lors de mes prochaines exécutions KSH, notamment depuis YARN/Spark UI ou les logs.
+
+Je veux mesurer :
+- Durée totale du traitement et, si disponibles, durées par famille de contrôles.
+- Nombre de jobs/stages Spark.
+- Temps passé dans les opérations coûteuses.
+- Shuffle read/write.
+- Spills mémoire/disque.
+- Volumes lus et nombre de tâches.
+- Consommation mémoire et éventuel data skew.
+- Coût du diagnostic HDIFF et des écritures Hive.
+
+Propose un protocole de benchmark reproductible avec quelques objets représentatifs : `instrument`, un objet avec BK composite, un objet MAS et un objet LINK-SAT/LINK-MAS.
+
+Précise comment comparer correctement deux exécutions en tenant compte des données, des ressources disponibles et de la charge du cluster.
+
+### 5. Garanties fonctionnelles
+
+Les optimisations futures devront conserver :
+- Les 13 contrôles et leurs règles actuelles.
+- Les comparaisons historiques complètes, sans mode incrémental.
+- Un contrôle par source, sans UNION entre sources.
+- Les calculs BK/HK/HDIFF et discriminants.
+- Les statuts, comptages et valeurs d'audit.
+- Le diagnostic HDIFF, les BK source et les détails.
+- Les schémas et partitions des tables d'audit actuelles.
+
+Ne propose pas de modifier une règle métier pour gagner en performance.
+
+### 6. Rapport attendu
+
+Fournis un rapport technique structuré comprenant :
+
+1. Une cartographie synthétique des opérations Spark.
+2. Les principaux goulots d'étranglement potentiels, avec fichiers et fonctions concernés.
+3. Un classement des optimisations possibles par priorité, gain attendu et risque.
+4. Les mesures déjà disponibles et celles encore nécessaires.
+5. Un protocole concret de benchmark DEV.
+6. Une proposition de découpage des futures optimisations en petits lots indépendants et testables.
+
+**Contraintes :**
+- Analyse uniquement, aucune modification du moteur.
+- Aucun changement des tables Hive ou des configurations.
+- Aucune exécution KSH/YARN : je lancerai moi-même les traitements.
+- Aucun benchmark artificiel présenté comme une mesure de production.
 - Aucun commit, push, packaging ou déploiement.
+- Pas de chantier dashboard.
 
-### Validation attendue
-
-Exécuter les tests unitaires locaux et de non-régression disponibles.
-
-Vérifier qu'aucune référence aux anciennes tables `_V2` ne subsiste dans les chemins d'exécution ou de création du moteur.
-
-Me fournir un bilan concis des fichiers modifiés et confirmer que la prochaine exécution, après suppression manuelle des tables existantes et utilisation du package contenant le nouveau code, recréera `AUDIT_TEST`, `AUDIT_RUN`, `AUDIT_RESULT` et `AUDIT_DETAIL` avec les schémas évolués et les partitions attendues.
+Concentre-toi sur les coûts réels des traitements PySpark et sur les optimisations qui apporteraient une valeur concrète au moteur.
