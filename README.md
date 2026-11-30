@@ -1,78 +1,45 @@
-## Évolution ciblée — Ajouter les BK source dans AUDIT_DETAIL_V2.key_values
+Je souhaite finaliser l'évolution de nos tables d'audit Raw Vault en supprimant le suffixe `_V2` de leurs noms.
 
-Le diagnostic HDIFF des quatre contrôles Source → SAT/MAS/LINK-SAT/LINK-MAS vient d'être implémenté et testé.
+**Objectif :** conserver intégralement les schémas et fonctionnalités actuellement implémentés dans les tables V2, mais revenir aux noms physiques historiques :
 
-Je souhaite maintenant compléter les détails d'audit en ajoutant les **Business Keys (BK) source**, pour permettre aux utilisateurs métier d'identifier facilement les enregistrements concernés.
+audit_test_v2 → audit_test
 
-### 1. Périmètre
+audit_run_v2 → audit_run
 
-Les quatre contrôles :
-- `SOURCE_HK_ABSENT_SAT`
-- `SOURCE_HK_ABSENT_MAS`
-- `SOURCE_HK_ABSENT_LINK_SAT`
-- `SOURCE_HK_ABSENT_LINK_MAS`
+audit_result_v2 → audit_result
 
-Pour **chaque anomalie KO**, qu'il s'agisse d'une identité absente ou d'un HDIFF divergent, enrichir `AUDIT_DETAIL_V2.key_values` avec les BK source.
+audit_detail_v2 → audit_detail
 
-### 2. Restitution attendue
+### Travail demandé
 
-Ajouter un objet JSON `bk_source` contenant les valeurs réelles des colonnes BK côté source, avec leurs noms source.
+1. Identifier et modifier toutes les références nécessaires dans le code Python du moteur : constantes, création des tables Hive, écritures Spark, contrôles de compatibilité des schémas et éventuelles lectures internes.
+2. Conserver **strictement les schémas évolués V2** : `source_table_name`, `target_table_name`, `target_physical_table_name`, `uniqueness_columns`, ainsi que tous les autres champs actuels.
+3. Conserver le partitionnement par `run_date` des trois tables `AUDIT_RUN`, `AUDIT_RESULT` et `AUDIT_DETAIL`. `AUDIT_TEST` reste non partitionnée.
+4. Préserver toutes les fonctionnalités récemment développées : 13 contrôles, logique Source → Vault, BK composites, sources multiples, diagnostics HDIFF, enrichissements de `key_values` et comptages.
+5. Conserver les protections actuelles contre les incompatibilités de schémas. Ne pas introduire de migration automatique des anciennes tables.
+6. Mettre à jour uniquement les tests et références directement concernés par le changement de nom.
 
-Exemple simple :
+### Contexte important
 
-```json
-{
-  "bk_source": {
-    "id": "INST001"
-  },
-  "hk_srv_exemple": "abc...",
-  "hd_srv_exemple": "123...",
-  "anomaly_type": "hd_divergent",
-  "mismatch_columns": ["tickvaleur"],
-  "comparison": "indicative"
-}
-```
+Je vais **supprimer moi-même manuellement dans Hive DEV** les anciennes tables d'audit ainsi que les tables `_V2`.
 
-Pour les BK composites, conserver toutes les colonnes constitutives, dans l'ordre des mappings JSON.
+Après cette suppression, je lancerai moi-même le KSH sur `all` afin de recréer les quatre tables avec leurs noms historiques, mais avec les nouveaux schémas et le partitionnement déjà implémentés.
 
-Pour LINK-SAT et LINK-MAS, prendre en compte les BK de tous les HUB parents. Prévoir une structure non ambiguë si plusieurs HUB utilisent des noms de colonnes source identiques, en conservant leur rattachement au HUB.
+Il ne faut donc pas conserver dans le code une double gestion des tables V1/V2 : **le moteur doit désormais cibler uniquement les quatre noms sans suffixe.**
 
-Respecter les valeurs NULL et les types JSON sérialisables.
+### Contraintes
 
-### 3. Implémentation
-
-- Examiner les mappings BK déjà disponibles dans `SourceVaultReference` et les configurations JSON.
-- Récupérer les valeurs BK **de la ligne source réellement associée à l'anomalie**, sans les reconstruire depuis les hash.
-- Réutiliser autant que possible le sous-ensemble des anomalies limité à 1 000 détails et le mécanisme de diagnostic existant.
-- Veiller aux occurrences sources multiples : ne pas associer arbitrairement la BK d'une autre ligne lorsqu'un tuple technique est partagé.
-- Préserver les champs existants de `key_values` et les informations du diagnostic HDIFF.
-- Ne pas modifier le calcul des HK/HDIFF, les anti-jointures, les statuts, les comptages, `duplicate_count` ni les limites de détail.
-- Ne pas ajouter de vérifications supplémentaires de présence dans les HUB ou les LINK parents.
-
-**Important :** si les BK ne peuvent pas être associées sans ambiguïté à un détail regroupé, ne pas inventer une correspondance. Identifier précisément cette limite dans le bilan, plutôt que de produire une valeur trompeuse.
-
-### 4. Contraintes
-
-- Aucun changement des schémas physiques `AUDIT_*_V2`.
-- Pas de nouvelles tables ni de colonnes Hive.
-- Pas de modification des KSH, des JSON métier ou du dashboard.
-- Garder le fonctionnement historique actuel du moteur.
-- Éviter les nouvelles jointures coûteuses et les modifications inutiles.
+- Aucun `DROP TABLE`, `ALTER TABLE` ou autre modification physique de Hive.
+- Ne pas exécuter les KSH ni de traitement YARN.
+- Ne pas modifier les règles métier ou les calculs des contrôles.
+- Pas de refactorisation ou d'optimisation supplémentaire.
+- Ne pas intervenir sur le dashboard Streamlit dans ce chantier.
 - Aucun commit, push, packaging ou déploiement.
 
-### 5. Tests et bilan
+### Validation attendue
 
-Ajouter des tests couvrant :
-- BK simple et BK composite.
-- Plusieurs sources avec des noms BK différents.
-- LINK-SAT et LINK-MAS avec plusieurs HUB parents.
-- BK NULL.
-- `identite_absente` et `hd_divergent`.
-- Occurrences sources multiples et absence de modification des comptages.
-- Préservation des champs du diagnostic HDIFF.
+Exécuter les tests unitaires locaux et de non-régression disponibles.
 
-Exécuter les suites de non-régression counting et analyzer.
+Vérifier qu'aucune référence aux anciennes tables `_V2` ne subsiste dans les chemins d'exécution ou de création du moteur.
 
-À la fin, fournir un bilan concis : fichiers modifiés, structure JSON produite, tests réussis, éventuelles ambiguïtés de mapping et points restant à valider en DEV.
-
-**Objectif : enrichir uniquement l'identification métier des anomalies KO, sans modifier leur détection ni le fonctionnement du moteur.**
+Me fournir un bilan concis des fichiers modifiés et confirmer que la prochaine exécution, après suppression manuelle des tables existantes et utilisation du package contenant le nouveau code, recréera `AUDIT_TEST`, `AUDIT_RUN`, `AUDIT_RESULT` et `AUDIT_DETAIL` avec les schémas évolués et les partitions attendues.
