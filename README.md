@@ -1,88 +1,83 @@
-## Optimisation Raw Vault DF6 — Lot 2 : Réutilisation des DataFrames source/Vault
+## Optimisation DF6 — Vérification ciblée du lot 2 : cache des gros LINK
 
-Nous passons à l'implémentation du **lot 2**, après le lot 1 consacré aux broadcasts ciblés.
+Les lots 1 (broadcast ciblé) et 2 (réutilisation des DataFrames) ont été implémentés et testés en DEV.
 
-### Objectif
+Les premiers benchmarks montrent des gains structurels, mais également une augmentation importante du volume de données lues sur certains objets.
 
-Réduire les lectures HDFS/Parquet répétées et les recalculs Spark entre les 13 contrôles du moteur d'audit, sans modifier leur comportement fonctionnel.
+Je souhaite effectuer une **investigation ciblée du mécanisme de persistance**, sans lancer de nouveau chantier d'optimisation.
 
-### 1. Contexte mesuré
+### 1. Constat mesuré
 
-Le benchmark du 30/11 a identifié :
-- 262 Go de données lues sur le run `all`.
-- 3 009 jobs Spark.
-- Jusqu'à 90 occurrences de scans de `hrv_instrument` dans les plans Spark d'`instrument`.
-- 34 occurrences de scans de certaines tables source/Vault sur `coursvalmob`.
-- Aucun mécanisme de cache partagé actuellement identifié.
+Sur `link_position_couru` :
 
-Attention : distingue les occurrences dans les plans Spark des lectures physiques réellement répétées.
+- Input lu : 50,8 Go → 142,0 Go (+180 %).
+- Shuffle écrit : 68,8 Go → 68,8 Go (inchangé).
+- Tâches : 6 078 → 4 188 (−31 %).
+- Durée application : 270 s → 249 s.
+- `InMemoryTableScan` : 0 → 56.
+- Aucun spill signalé.
 
-### 2. Travail demandé
+Sur `position_quot` :
+- Input lu : 50,5 Go → 63,2 Go (+25 %).
+- `InMemoryTableScan` : 0 → 14.
 
-Examine principalement `control_logic.py`, `engine.py` et les fonctions de chargement des DataFrames.
+Le lot 2 utilise actuellement `MEMORY_AND_DISK` pour les HUB et LINK réutilisés.
 
-Identifie les DataFrames sources, HUB, LINK, SAT et MAS qui sont reconstruits ou relus plusieurs fois pour un même objet.
+### 2. Investigation demandée
 
-Implémente une stratégie simple de réutilisation :
+Analyse prioritairement `link_position_couru`, puis `position_quot`.
 
-- Mutualiser les DataFrames identiques entre les familles de contrôles.
-- Éviter les appels et transformations redondants lorsque les mêmes données sont nécessaires.
-- Utiliser `persist(StorageLevel.MEMORY_AND_DISK)` uniquement lorsque la réutilisation effective et le coût de recalcul le justifient.
-- Privilégier les DataFrames projetés sur les colonnes utiles lorsque cela reste compatible avec leurs différents consommateurs.
-- Ne pas persister systématiquement les grosses tables `_delta_histo` ou Vault historiques.
-- Ne pas ajouter de `.count()` uniquement pour matérialiser un cache.
-- Gérer correctement la durée de vie des DataFrames persistés, avec `unpersist()` garanti après leur dernière utilisation effective, y compris les actions différées d'écriture des détails.
+À partir des event logs Spark/YARN existants et du code actuel :
 
-Vérifie particulièrement les traitements `source → SAT/MAS/LINK` et les DataFrames utilisés par plusieurs familles de contrôles.
+1. Identifie les HUB/LINK effectivement persistés pour ces objets.
+2. Examine leur volumétrie et les coûts de matérialisation des caches.
+3. Vérifie la présence d'évictions, de rematérialisations de partitions ou de relectures Parquet.
+4. Distingue les lectures initiales nécessaires au remplissage des caches des lectures supplémentaires éventuellement provoquées par leur fonctionnement.
+5. Vérifie si l'augmentation d'input provient réellement du cache ou d'autres différences entre les exécutions.
+6. Évalue si la persistance de chaque HUB/LINK apporte un bénéfice proportionné à son coût.
 
-### 3. Périmètre strict
+Utilise uniquement les éléments réellement observables. Ne déduis pas automatiquement qu'une augmentation d'input prouve une éviction.
 
-**Ce lot concerne uniquement la réutilisation des DataFrames et la réduction des lectures/recalculs associés.**
+### 3. Décision attendue
 
-Ne modifie pas :
-- Les configurations Spark et le KSH.
-- Les 13 contrôles et leurs règles fonctionnelles.
-- Les BK, HK, HDIFF, discriminants et filtres JSON.
-- Le diagnostic HDIFF et les BK source.
-- Les résultats et les schémas des quatre tables `audit_*`.
-- Les broadcasts introduits dans le lot 1.
+À partir des preuves recueillies, détermine si nous devons :
 
-Ne commence pas le lot 3 : suppression ou regroupement des actions `.count()` et réduction du nombre de jobs.
+- **Conserver la stratégie actuelle**, si le cache est globalement bénéfique.
+- **Exclure certains gros LINK de la persistance**, si leur surcoût est démontré.
+- **Affiner le critère de persistance**, uniquement si une règle simple et fiable peut être justifiée.
 
-Évite toute refactorisation générale.
+Évite toute solution complexe, tout seuil arbitraire ou tout nouveau `.count()` destiné à calculer la taille des tables.
 
-### 4. Tests
+### 4. Modifications éventuelles
 
-Exécute les suites counting et analyzer existantes.
+Pour cette première étape, **n'applique aucune modification**.
 
-Ajoute les tests ciblés nécessaires pour vérifier :
-- L'absence de changement dans les comptages, statuts et anomalies.
-- La bonne réutilisation des DataFrames.
-- L'absence de cache persistant après traitement.
-- La compatibilité avec plusieurs sources et plusieurs familles de contrôles.
-- Le bon fonctionnement des diagnostics KO et des écritures différées.
+Présente d'abord ton diagnostic et la correction minimale recommandée, uniquement si les éléments recueillis la justifient.
 
-Examine les plans Spark locaux afin de vérifier les optimisations réellement introduites, sans présenter cela comme une mesure de gain YARN.
+Ne touche pas :
+- Au KSH et aux configurations Spark.
+- Aux broadcasts du lot 1.
+- Aux règles des 13 contrôles.
+- Aux calculs BK/HK/HDIFF et aux diagnostics.
+- Aux tables d'audit et à leurs schémas.
+- Aux autres optimisations prévues pour le lot 3.
 
 ### 5. Contraintes
 
 - Aucun lancement KSH/YARN/Hive.
-- Aucun changement des configurations de déploiement.
+- Lecture des logs existants autorisée.
 - Aucun commit, push, packaging ou déploiement.
-- Aucune modification hors périmètre.
+- Pas de refactorisation générale.
 
 ### 6. Bilan attendu
 
-Présente :
+Fournis un retour concis comprenant :
 
-1. Les fichiers et fonctions modifiés.
-2. Les DataFrames désormais mutualisés.
-3. Les DataFrames persistés, avec justification du choix.
-4. Le mécanisme de libération des caches.
-5. Les lectures ou recalculs évités et ceux qui restent.
-6. Les tests exécutés et leurs résultats.
-7. Les risques mémoire et les limites de l'optimisation.
+1. Les HUB/LINK persistés et leurs volumes, lorsque disponibles.
+2. Les preuves éventuelles d'éviction ou de recalcul.
+3. L'explication la plus probable de l'augmentation d'input.
+4. Les gains et coûts observables du cache.
+5. Une recommandation claire : conserver ou ajuster la persistance.
+6. Le correctif minimal envisagé, si nécessaire, sans encore l'implémenter.
 
-**Important :** ne cherche pas à supprimer toutes les lectures répétées à n'importe quel prix. Privilégie une optimisation mesurable, simple et sûre.
-
-Je lancerai moi-même les tests DEV pour comparer les performances aux event logs de référence du 30/11.
+**Objectif : vérifier que le lot 2 ne crée pas de surcoût inutile sur les gros LINK avant de commencer le lot 3.**
