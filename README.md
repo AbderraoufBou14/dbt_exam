@@ -1,106 +1,84 @@
-## Optimisation Raw Vault DF6 — Lot 3 : Réduction des actions et jobs Spark
+## Optimisation DF6 — Lot 3 : Correction ciblée de la régression sur `instrument`
 
-Nous commençons le **troisième et dernier lot prioritaire d'optimisation** du moteur d'audit Raw Vault.
+Le lot 3 a été implémenté et testé en DEV. Les résultats montrent un gain important sur les objets volumineux avec KO, mais une régression du nombre de jobs Spark sur `instrument`.
 
-Les lots précédents sont implémentés :
-- Lot 1 : broadcasts ciblés sur les petites jointures.
-- Lot 2 : mutualisation des DataFrames et persistance `MEMORY_AND_DISK` réservée aux HUB, validée en DEV.
+Je souhaite **corriger cette régression sans remettre en cause les gains obtenus**.
 
-### 1. Objectif
+### 1. Résultats mesurés
 
-Réduire le nombre d'actions Spark inutiles, les `.count()` redondants et les recalculs d'un même lignage, sans modifier les résultats fonctionnels.
+**`instrument` :**
+- Jobs Spark : 318 → 660 (+108 %).
+- Tâches : 666 → 2 693.
+- Durée application : 343 → 411 s.
+- Temps executors : 194 → 177 s.
 
-**Mesures de référence :**
-- Run `all` initial : 3 009 jobs Spark.
-- `instrument` : 295 jobs en baseline solo, 318 jobs après les lots 1 et 2.
-- Les contrôles de comptage réalisent plusieurs actions sur les mêmes données.
-- Certains DataFrames d'anomalies sont évalués pour leur comptage, puis réévalués lors de l'écriture des détails.
+**`link_position_couru` :**
+- Jobs : 77 → 53.
+- Tâches : 5 176 → 1 924.
+- Shuffle écrit : 68,9 → 30,1 Go.
+- Durée : 219 → 207 s.
 
-### 2. Travail demandé
+**`position_quot` :**
+- Métriques Spark pratiquement inchangées.
+- Aucun gain mesurable du lot 3.
 
-Analyse principalement `control_logic.py`, `audit_store.py` et leur orchestration dans `engine.py`.
+### 2. Investigation ciblée
 
-Identifie les actions Spark réellement redondantes :
-- `.count()` successifs sur des DataFrames issus d'un même lignage.
-- Comptages global, distinct et doublons pouvant éventuellement partager une agrégation.
-- Comptages d'anomalies suivis d'une nouvelle évaluation du même DataFrame.
-- Actions déclenchées uniquement pour vérifier si un DataFrame est vide.
-- Autres actions provoquant des jobs ou des recalculs évitables.
+Analyse les changements introduits dans le lot 3, principalement autour de la persistance des DataFrames de détails et de leur consommation dans `audit_store.py`.
 
-Implémente uniquement les optimisations dont la suppression ou la mutualisation est fonctionnellement sûre.
+À partir des event logs existants et du code :
 
-Privilégie les changements simples :
-- Regrouper les agrégations lorsque leur équivalence exacte est démontrée.
-- Réutiliser les résultats de comptage déjà disponibles.
-- Éviter les actions de vérification inutiles lorsqu'une information équivalente existe déjà.
-- Éviter de recalculer une transformation coûteuse si une réutilisation ciblée est réellement bénéfique.
+1. Identifie précisément quelles actions Spark supplémentaires expliquent les 342 jobs ajoutés sur `instrument`.
+2. Vérifie le rôle des `persist()`, `toLocalIterator()`, `limit(1).count()` et `insertInto()`.
+3. Détermine si certains DataFrames de détails sont persistés alors que leur réutilisation ne justifie pas le coût de matérialisation.
+4. Compare les mécanismes avec `link_position_couru` pour comprendre pourquoi le lot 3 y apporte un gain.
+5. Distingue les faits démontrés des hypothèses.
 
-Ne remplace pas un comptage exact par une estimation.
+### 3. Correction demandée
 
-### 3. Garanties fonctionnelles
+Applique **uniquement la correction minimale** permettant de limiter les jobs supplémentaires sur les petits objets comme `instrument`.
 
-Conserver strictement :
-- Les 13 contrôles et leurs règles actuelles.
-- Les mêmes valeurs `count_global`, `count_distinct` et `duplicate_count`.
-- Les mêmes statuts OK/KO/ERROR et `value`.
-- Les règles de traitement des NULL, BK composites, HK, HDIFF et discriminants.
-- La comparaison sur l'historique complet.
-- Un contrôle par source, sans UNION entre sources.
-- Les diagnostics HDIFF, `bk_source` et les détails KO.
-- La limite actuelle de 1 000 détails.
-- Les schémas et le partitionnement des tables `audit_test`, `audit_run`, `audit_result`, `audit_detail`.
+Conserve la persistance des détails lorsqu'elle permet réellement d'éviter les recalculs coûteux sur les gros objets.
 
-Attention aux comportements Spark sur les NULL et aux différences entre `count`, `countDistinct` et déduplication : toute agrégation regroupée doit produire exactement les mêmes résultats.
+Évite les règles arbitraires basées sur le nom des objets, ainsi que les `.count()` supplémentaires pour déterminer leur volumétrie.
 
-### 4. Périmètre strict
+Si une décision automatique simple et fiable n'est pas possible, explique la limite avant d'introduire une logique complexe.
 
-Ce lot concerne exclusivement la réduction des actions et des calculs redondants.
+### 4. Contraintes
 
 Ne modifie pas :
 - Les broadcasts du lot 1.
-- La stratégie de mutualisation et de cache HUB du lot 2.
-- Les configurations Spark et le KSH.
-- Les règles métier, les JSON de configuration ou les tables Hive.
-- Le diagnostic HDIFF lui-même.
-- La stratégie générale d'écriture des tables d'audit.
+- La mutualisation des DataFrames et le cache HUB du lot 2.
+- Les règles des 13 contrôles.
+- Les calculs BK/HK/HDIFF et les diagnostics.
+- Les schémas des tables d'audit.
+- Le KSH et les configurations Spark.
+- Les règles de stockage des anomalies et la limite de 1 000 détails.
 
-Ne commence pas d'autres optimisations : projection générale des colonnes, refactorisation des écritures, ajustement du shuffle ou modification de l'orchestration.
+Pas de refactorisation générale ni de nouvelle optimisation hors périmètre.
 
-Évite d'introduire des caches supplémentaires sur de gros DataFrames simplement pour supprimer un `.count()`.
+### 5. Tests
 
-### 5. Tests et validation
+- Exécute les suites counting et analyzer.
+- Ajoute des tests ciblés reproduisant les deux profils : `instrument` et `link_position_couru`.
+- Vérifie les mêmes comptages, statuts, anomalies et diagnostics.
+- Vérifie la libération des DataFrames persistés après les actions Spark.
+- Contrôle localement les actions et plans Spark concernés.
 
-Avant modification, identifie précisément les actions que tu comptes supprimer ou regrouper.
-
-Après modification :
-
-1. Exécute les suites counting et analyzer.
-2. Ajoute des tests ciblés sur les comptages, doublons, NULL et sources multiples.
-3. Vérifie que les résultats avant/après sont identiques.
-4. Si possible, utilise des tests Spark locaux pour confirmer la réduction effective des actions/jobs.
-5. Vérifie que les détails KO et les écritures différées restent fonctionnels.
-
-Ne présente pas une diminution théorique du nombre de `.count()` comme une réduction mesurée de jobs YARN.
-
-### 6. Contraintes
+### 6. Exécution et livraison
 
 - Aucun lancement KSH/YARN/Hive.
-- Aucune modification du KSH ou de la configuration Spark.
 - Aucun commit, push, packaging ou déploiement.
-- Pas de refactorisation générale.
-
-Je réaliserai personnellement les benchmarks DEV.
+- Je réaliserai moi-même les benchmarks DEV.
 
 ### 7. Bilan attendu
 
-Fournis un rapport concis avec :
+Présente :
 
-1. Les actions Spark redondantes identifiées.
-2. Les fonctions modifiées et les optimisations appliquées.
-3. Le nombre d'actions supprimées ou regroupées, par contrôle lorsque possible.
-4. Les actions conservées et pourquoi elles sont nécessaires.
-5. Les tests exécutés et leurs résultats.
-6. Les risques éventuels de régression.
-7. Les indicateurs à comparer lors du prochain lancement DEV sur `instrument`.
+1. La cause exacte de l'augmentation des jobs sur `instrument`.
+2. La correction appliquée et les fichiers modifiés.
+3. Pourquoi les gains sur `link_position_couru` sont préservés.
+4. Les tests exécutés et leurs résultats.
+5. Les métriques à comparer lors des prochaines exécutions DEV.
 
-**Priorité : réduire le travail réellement exécuté par Spark, pas simplement réduire le nombre de lignes Python. Ne sacrifie jamais l'exactitude des contrôles pour diminuer le nombre de jobs.**
+**Objectif : stabiliser le lot 3 avec une réduction réelle du travail Spark, sans complexifier inutilement le moteur ni introduire de régression fonctionnelle.**
