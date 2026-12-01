@@ -1,97 +1,121 @@
-# Dashboard Raw Vault Audit — Lot D0 : Fiabilisation du lancement KSH
+# Dashboard Raw Vault Audit — Lot D1 : Optimisation de l'accès aux données
 
-Nous commençons le lot D0 du chantier d'évolution du dashboard Streamlit, situé dans `src/Tools/dashboard/`.
+Nous passons au lot D1 de l'évolution du dashboard Streamlit, situé dans `src/Tools/dashboard/`.
 
-**Objectif : sécuriser le lancement des audits depuis Streamlit, empêcher les doubles exécutions et permettre à l'utilisateur de suivre le traitement lancé.**
+Le lot D0 concerne la fiabilisation du lancement des traitements. Ce nouveau lot doit se concentrer exclusivement sur **les performances, la fiabilité et l'efficacité des lectures Hive/Impala**.
 
-## 1. Protection contre les doubles lancements
+## 1. Optimisation des requêtes SQL
 
-Actuellement, `run_audit_job()` utilise `subprocess.Popen` sans verrou ni détection d'exécution active.
+Analyse et optimise les fonctions de lecture existantes, notamment `fetch_runs()`, `fetch_results()`, `fetch_details()` et les helpers SQL associés.
 
-Implémente une protection fiable contre les lancements concurrents :
+Priorités :
 
-- Empêcher deux sessions Streamlit de déclencher simultanément le même objet dans le même environnement.
-- Tenir compte des lancements `-b all`, incompatibles avec un lancement individuel dans le même environnement.
-- Ne pas considérer `st.session_state` comme un verrou global.
-- Éviter les verrous permanents après une erreur, un crash ou la fin du processus.
-- Prévoir le cas d'un traitement lancé directement hors du dashboard : si sa détection fiable est impossible, documenter explicitement cette limite.
+- Exploiter les partitions `run_date` pour réduire les lectures inutiles de `audit_run`, `audit_result` et `audit_detail`.
+- Éviter les scans historiques complets lorsqu'une période est sélectionnée.
+- Conserver les filtres par environnement, objet, statut, date et `run_id`.
+- Ne sélectionner que les colonnes réellement nécessaires.
+- Réduire les requêtes redondantes et les consultations répétées du métastore.
 
-Privilégie une solution simple, adaptée au serveur actuel, sans infrastructure supplémentaire.
+**Attention :** `run_date`, `started_at` et la date de traitement `-d` du KSH sont des notions distinctes. Ne les assimile pas et ne modifie pas la sémantique actuelle des filtres.
 
-## 2. Détection et suivi d'exécution
+Si un filtre `run_date` ne peut pas être déduit de manière fiable, privilégie la justesse des résultats plutôt qu'une optimisation risquant d'exclure des exécutions.
 
-Après le lancement :
+## 2. Cache Streamlit
 
-- Afficher clairement l'état du traitement : lancement, en cours, terminé avec succès ou en échec.
-- Afficher l'objet, l'environnement, la date de traitement, l'heure de lancement et, lorsque disponible, l'identifiant du processus.
-- Retrouver et afficher le `run_id` correspondant dans `audit_run`, uniquement lorsque l'association est fiable.
-- Ne pas confondre le code retour du KSH avec le statut fonctionnel des contrôles : un traitement peut réussir techniquement et produire des contrôles KO.
-- Permettre de retrouver un traitement actif après rafraîchissement de la page ou ouverture d'une autre session.
+Introduis un mécanisme de cache ciblé, par exemple `st.cache_data`, pour limiter les requêtes identiques lors des reruns Streamlit.
 
-Le suivi doit rester opérationnel sans bloquer l'interface Streamlit pendant toute la durée du KSH.
+- TTL initial raisonnable, autour de 60 secondes.
+- Clés de cache tenant compte de l'environnement, de la base, des filtres et des paramètres SQL.
+- Cache prioritaire pour les lectures répétitives et les métadonnées.
+- Éviter de conserver inutilement de gros volumes de détails KO en mémoire.
+- Prévoir l'invalidation après un rafraîchissement manuel et après la fin d'un traitement lancé depuis le dashboard.
+- Ne pas introduire de cache masquant durablement un nouveau run ou des résultats récents.
 
-## 3. Comportement de l'interface
+Vérifie la compatibilité avec les mécanismes de suivi ajoutés en D0.
 
-- Désactiver le bouton de lancement lorsqu'un traitement incompatible est déjà actif.
-- Afficher un message explicite indiquant le traitement en cours.
-- Permettre le rafraîchissement manuel de son état.
-- Après terminaison, permettre de consulter les résultats disponibles dans les tables d'audit.
-- Prévoir des messages compréhensibles si le lancement échoue ou si l'état du traitement ne peut pas être déterminé.
+## 3. Limites et pagination
 
-Évite les changements visuels importants : conserve l'organisation actuelle du dashboard.
+Le dashboard utilise actuellement des limites comme `LIMIT 100` pour les runs et `LIMIT 1000` pour les détails.
 
-## 4. Robustesse et sécurité
+Je souhaite :
 
-Vérifie et sécurise les mécanismes existants :
+- Rendre les limites de consultation configurables de façon simple et bornée.
+- Conserver des valeurs par défaut raisonnables.
+- Éviter de charger tout l'historique dans Streamlit.
+- Vérifier que les tris et filtres s'appliquent correctement avant les limites SQL.
+- Ne jamais confondre la limite d'affichage du dashboard avec la limite de stockage des anomalies imposée par le moteur.
 
-- Construction de la commande KSH sans `shell=True`.
-- Validation des paramètres provenant de l'interface.
-- Gestion du processus et des codes retour.
-- Gestion des erreurs de lancement.
-- Gestion des fichiers de suivi/verrouillage et de leur nettoyage.
-- Absence d'informations sensibles dans les messages affichés.
+Afficher clairement lorsqu'une consultation est partielle ou limitée.
 
-Attention aux processus fils : ne considère pas le KSH terminé uniquement parce qu'une session Streamlit a été fermée.
+N'implémente pas une pagination complexe si un mécanisme simple suffit.
 
-Ne modifie pas les paramètres fonctionnels transmis au KSH.
+## 4. Robustesse des accès Hive/Impala
 
-## 5. Contraintes
+Conserve l'architecture existante JDBC Impala → fallback CLI, sans refonte complète.
 
-- Modifications limitées au dashboard et à ses tests.
-- Ne modifie pas le KSH, le moteur `raw_vault_tests`, les configurations Spark ni les tables Hive.
-- Pas de nouvelle dépendance lourde ou de service externe.
-- Pas de refactorisation générale de `app.py`.
-- Préserve les fonctionnalités existantes de consultation, filtres, diagnostics et rafraîchissement.
-- Aucun lancement réel de KSH, YARN ou Hive.
-- Aucun commit, push ou déploiement.
+Vérifie et améliore si nécessaire :
+
+- La gestion des erreurs et des timeouts.
+- La fermeture correcte des connexions et ressources JDBC.
+- Les messages affichés en cas de table absente, connexion indisponible ou requête échouée.
+- L'absence de détails sensibles dans les erreurs présentées à l'utilisateur.
+- Le comportement des fallbacks pour éviter des relances inutiles.
+- La compatibilité avec Kerberos et les différents environnements.
+
+Ne modifie pas les paramètres de connexion, les credentials ou les configurations d'infrastructure.
+
+## 5. Cohérence fonctionnelle
+
+Préserve intégralement :
+
+- La lecture des tables `audit_test`, `audit_run`, `audit_result`, `audit_detail`, sans suffixe `_v2`.
+- Les colonnes `target_table_name`, `target_physical_table_name`, `source_table_name`.
+- Les résultats distincts par source.
+- Les statuts OK/KO/ERROR.
+- La sélection des runs et les détails KO.
+- Les diagnostics HDIFF et les BK source.
+- Les fonctionnalités de lancement et suivi développées en D0.
+
+Les optimisations ne doivent entraîner aucune disparition de résultats, notamment lorsque plusieurs runs existent pour un même objet, ou lorsqu'une exécution franchit minuit.
 
 ## 6. Tests
 
-Ajoute des tests ciblés avec des processus simulés pour vérifier :
+Ajoute des tests ciblés avec mocks, sans accès réel au cluster, pour vérifier :
 
-1. Lancement autorisé lorsqu'aucun traitement incompatible n'est actif.
-2. Refus du double lancement du même objet.
-3. Conflit entre `all` et les lancements individuels.
-4. Lancement simultané de deux objets différents, si autorisé par la stratégie retenue.
-5. Nettoyage et récupération après terminaison, échec ou processus disparu.
-6. Visibilité de l'exécution entre deux sessions Streamlit.
-7. Gestion des états SUCCEEDED/FAILED côté processus, indépendamment des statuts OK/KO des contrôles.
-8. Association fiable du `run_id`, sans attribuer arbitrairement un ancien run au lancement courant.
+1. La génération des requêtes avec filtrage `run_date` lorsque celui-ci est fiable.
+2. Le respect des périodes et des limites, sans exclure des runs valides.
+3. Le comportement lorsque `run_date` et `started_at` diffèrent.
+4. La réutilisation des données en cache lors des reruns.
+5. L'invalidation du cache après rafraîchissement ou fin d'exécution D0.
+6. L'isolation du cache entre environnements et paramètres.
+7. Le fonctionnement des fallbacks JDBC/CLI en cas d'erreur.
+8. Le respect des limites de consultation et l'absence de régression sur les résultats affichés.
 
 Exécute ensuite la suite complète des tests du dashboard.
 
-## 7. Bilan attendu
+## 7. Contraintes
+
+- Modifications limitées au dashboard et à ses tests.
+- Aucune modification du moteur `raw_vault_tests`.
+- Aucune modification des tables ou partitions Hive.
+- Aucun changement des contrôles, calculs ou diagnostics.
+- Aucun changement KSH, YARN ou Spark.
+- Pas de refactorisation générale ni de nouvelle fonctionnalité métier.
+- Aucun lancement réel de KSH ou de requête Hive/Impala.
+- Aucun commit, push ni déploiement.
+
+## 8. Bilan attendu
 
 Présente :
 
-- Les fichiers et fonctions modifiés.
-- Le mécanisme de verrouillage choisi et sa portée exacte.
-- Les règles de concurrence appliquées.
-- Le fonctionnement du suivi des processus.
-- La méthode d'association du `run_id`.
-- Les limites connues, notamment pour les traitements externes au dashboard.
-- Les tests exécutés et leurs résultats.
+1. Les problèmes de performance effectivement identifiés.
+2. Les fonctions et fichiers modifiés.
+3. Les optimisations SQL réalisées et les possibilités de partition pruning.
+4. Le fonctionnement du cache et de son invalidation.
+5. Les limites de consultation retenues.
+6. Les tests exécutés et leurs résultats.
+7. Les limites restantes et les éventuels risques de régression.
 
-**Important :** si la sécurité du verrouillage ou l'association du `run_id` ne peuvent pas être garanties dans l'architecture actuelle, ne crée pas une fausse garantie. Implémente le comportement fiable possible et documente les limites restantes.
+Distingue les gains démontrés par les tests des gains attendus sur un environnement réel.
 
-Objectif final : disposer d'un lancement KSH fiable et traçable depuis Streamlit, prêt pour une validation manuelle en DEV, sans régression sur les fonctionnalités existantes.
+**Objectif : disposer d'un dashboard plus rapide et plus robuste, capable de consulter un historique croissant d'audits sans lectures inutiles ni perte de résultats, tout en préservant les fonctionnalités actuelles et le lot D0.**
