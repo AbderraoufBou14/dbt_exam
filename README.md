@@ -1,84 +1,43 @@
-## Optimisation DF6 — Lot 3 : Correction ciblée de la régression sur `instrument`
+## Revue finale de maintenabilité — Tool Raw Vault Tests DF6
 
-Le lot 3 a été implémenté et testé en DEV. Les résultats montrent un gain important sur les objets volumineux avec KO, mais une régression du nombre de jobs Spark sur `instrument`.
+Nous avons terminé les trois lots prioritaires d'optimisation du moteur d'audit Raw Vault.
 
-Je souhaite **corriger cette régression sans remettre en cause les gains obtenus**.
+Avant la validation globale sur DEV avec `-b all`, je souhaite effectuer une dernière revue de propreté et de maintenabilité du code.
 
-### 1. Résultats mesurés
+**Pour cette première étape : analyse uniquement, aucune modification.**
 
-**`instrument` :**
-- Jobs Spark : 318 → 660 (+108 %).
-- Tâches : 666 → 2 693.
-- Durée application : 343 → 411 s.
-- Temps executors : 194 → 177 s.
+Examine l'ensemble du périmètre `src/Tools/raw_vault_tests/`, les modules associés et les tests correspondants.
 
-**`link_position_couru` :**
-- Jobs : 77 → 53.
-- Tâches : 5 176 → 1 924.
-- Shuffle écrit : 68,9 → 30,1 Go.
-- Durée : 219 → 207 s.
+Recherche particulièrement :
 
-**`position_quot` :**
-- Métriques Spark pratiquement inchangées.
-- Aucun gain mesurable du lot 3.
+1. Les fonctions, méthodes, variables et imports inutilisés.
+2. Les fonctions réellement redondantes ou les anciens mécanismes devenus obsolètes après les évolutions récentes.
+3. Le code mort ou les branches devenues inaccessibles.
+4. Les commentaires inutilement longs, répétitifs ou devenus incorrects.
+5. Les éventuelles incohérences de nommage ou de structure.
+6. Les tests strictement redondants, les assertions répétées et les fixtures qui pourraient être mutualisées.
+7. Les possibilités de réduire ou simplifier les tests sans perdre de couverture fonctionnelle.
 
-### 2. Investigation ciblée
+Pour les tests, privilégie la qualité de couverture et la lisibilité plutôt qu'une réduction artificielle du nombre de tests.
 
-Analyse les changements introduits dans le lot 3, principalement autour de la persistance des DataFrames de détails et de leur consommation dans `audit_store.py`.
+**Contraintes importantes :**
+- Ne modifie aucune règle des 13 contrôles.
+- Préserve intégralement les trois lots d'optimisation, les diagnostics et les schémas Hive.
+- Ne propose pas de refactorisation architecturale importante.
+- Ne supprime pas de tests couvrant des comportements distincts.
+- Ne touche pas au KSH ni aux configurations.
+- Aucun lancement KSH/YARN/Hive, commit ou push.
 
-À partir des event logs existants et du code :
+### Rapport attendu
 
-1. Identifie précisément quelles actions Spark supplémentaires expliquent les 342 jobs ajoutés sur `instrument`.
-2. Vérifie le rôle des `persist()`, `toLocalIterator()`, `limit(1).count()` et `insertInto()`.
-3. Détermine si certains DataFrames de détails sont persistés alors que leur réutilisation ne justifie pas le coût de matérialisation.
-4. Compare les mécanismes avec `link_position_couru` pour comprendre pourquoi le lot 3 y apporte un gain.
-5. Distingue les faits démontrés des hypothèses.
+Fournis une liste concise des nettoyages possibles, classés selon :
 
-### 3. Correction demandée
+- Fichier et fonction concernés.
+- Problème constaté.
+- Modification proposée.
+- Niveau de risque : faible, moyen ou élevé.
+- Impact éventuel sur les tests.
 
-Applique **uniquement la correction minimale** permettant de limiter les jobs supplémentaires sur les petits objets comme `instrument`.
+Distingue clairement les éléments dont l'inutilité est démontrée et ceux qui nécessitent une vérification.
 
-Conserve la persistance des détails lorsqu'elle permet réellement d'éviter les recalculs coûteux sur les gros objets.
-
-Évite les règles arbitraires basées sur le nom des objets, ainsi que les `.count()` supplémentaires pour déterminer leur volumétrie.
-
-Si une décision automatique simple et fiable n'est pas possible, explique la limite avant d'introduire une logique complexe.
-
-### 4. Contraintes
-
-Ne modifie pas :
-- Les broadcasts du lot 1.
-- La mutualisation des DataFrames et le cache HUB du lot 2.
-- Les règles des 13 contrôles.
-- Les calculs BK/HK/HDIFF et les diagnostics.
-- Les schémas des tables d'audit.
-- Le KSH et les configurations Spark.
-- Les règles de stockage des anomalies et la limite de 1 000 détails.
-
-Pas de refactorisation générale ni de nouvelle optimisation hors périmètre.
-
-### 5. Tests
-
-- Exécute les suites counting et analyzer.
-- Ajoute des tests ciblés reproduisant les deux profils : `instrument` et `link_position_couru`.
-- Vérifie les mêmes comptages, statuts, anomalies et diagnostics.
-- Vérifie la libération des DataFrames persistés après les actions Spark.
-- Contrôle localement les actions et plans Spark concernés.
-
-### 6. Exécution et livraison
-
-- Aucun lancement KSH/YARN/Hive.
-- Aucun commit, push, packaging ou déploiement.
-- Je réaliserai moi-même les benchmarks DEV.
-
-### 7. Bilan attendu
-
-Présente :
-
-1. La cause exacte de l'augmentation des jobs sur `instrument`.
-2. La correction appliquée et les fichiers modifiés.
-3. Pourquoi les gains sur `link_position_couru` sont préservés.
-4. Les tests exécutés et leurs résultats.
-5. Les métriques à comparer lors des prochaines exécutions DEV.
-
-**Objectif : stabiliser le lot 3 avec une réduction réelle du travail Spark, sans complexifier inutilement le moteur ni introduire de régression fonctionnelle.**
+**Objectif : préparer un petit nettoyage final, sûr et justifié, avant le benchmark global DEV.**
