@@ -1,179 +1,170 @@
+# Dashboard Raw Vault Audit — Lot D3-A : Diagnostic avancé des anomalies KO
 
+Nous passons au lot D3-A de l'évolution du dashboard Streamlit situé dans `src/Tools/dashboard/`.
 
+Les lots précédents D0, D1 et D2 concernent la fiabilisation des lancements KSH, l'optimisation des lectures Hive/Impala et le pilotage global des audits.
 
+**Objectif D3-A : transformer les résultats KO du moteur Raw Vault en informations de diagnostic lisibles, structurées et exploitables par un Data Engineer.**
 
+Le moteur produit déjà les informations nécessaires dans `audit_result` et `audit_detail`, notamment dans le JSON `key_values`.
 
+## 1. Section dédiée « Diagnostic KO »
 
-# Dashboard Raw Vault Audit — Lot D2 : Amélioration du pilotage global
+Ajoute une section de diagnostic accessible depuis les résultats d'un run et depuis la vue globale développée en D2.
 
-Nous passons au lot D2 de l'évolution du dashboard Streamlit, situé dans `src/Tools/dashboard/`.
+Elle doit permettre de naviguer selon le parcours :
 
-Les lots précédents portent sur :
-- D0 : fiabilisation du lancement et du suivi des KSH.
-- D1 : optimisation des lectures Hive/Impala, filtrage `run_date`, cache et limites de consultation.
+**Objet → Run → Contrôle KO → Anomalies → Diagnostic détaillé.**
 
-**Objectif D2 : permettre de piloter les audits de l'ensemble des objets Raw Vault, identifier rapidement les contrôles KO et naviguer efficacement vers leurs résultats.**
+Pour chaque contrôle sélectionné, présente clairement :
+- L'objet et le `run_id`.
+- Le `test_id` et le composant.
+- La table cible logique et physique.
+- La table source, lorsqu'elle existe.
+- Le nombre total d'anomalies `value`.
+- Le nombre de détails effectivement disponibles.
 
-## 1. Vue d'ensemble multi-objets
+Conserve la distinction entre plusieurs contrôles portant sur une même cible mais provenant de sources différentes.
 
-Ajoute une section « Vue globale des audits », accessible indépendamment de la sélection d'un objet.
+## 2. Interprétation structurée de `key_values`
 
-Présente un tableau synthétique affichant, pour chaque objet :
+Améliore `enrich_detail_rows()` ou les fonctions appropriées pour interpréter les données JSON sans perdre les informations originales.
 
-- Nom de l'objet Raw Vault.
-- Date et heure de sa dernière exécution.
-- Statut global : OK / KO / ERROR.
-- Nombre de contrôles OK, KO et ERROR.
-- Nombre total de contrôles exécutés.
-- `run_id` associé.
-- Durée d'exécution, si les informations sont disponibles.
+Présente distinctement :
 
-La vue doit permettre de retrouver les 36 objets du périmètre actuel, sans coder cette liste en dur.
+- **BK source** : valeurs de `bk_source`, avec les noms originaux des colonnes et la prise en charge des clés composites ou multi-HUB.
+- **Hash Keys** : HK présents dans le détail.
+- **HDIFF** : hash de différence de la source, lorsqu'il existe.
+- **Discriminants MAS** : valeurs et noms des discriminants, y compris les valeurs NULL.
+- **Type d'anomalie** : `anomaly_type`.
+- **Colonnes divergentes** : `mismatch_columns`.
+- **Référence Vault** : `reference.ldts` et `reference.hd`.
+- **État de la comparaison** : `comparison`.
+- **Raison du diagnostic** : `diagnostic_reason`.
+- **Occurrences** : `duplicate_count`.
 
-**Important :** la notion de « dernière exécution » doit être déterminée par objet, et non par le dernier `run_id` global. Ne mélange pas les résultats de plusieurs runs.
+Ne pars pas du principe que tous les champs sont présents pour tous les types de contrôles.
 
-Ne considère pas un objet absent des résultats comme OK : affiche un état explicite « Aucun audit ».
+Conserve la possibilité de consulter le JSON brut `key_values`, en complément de l'affichage structuré.
 
-## 2. Synthèse globale par contrôle
+## 3. Présentation des différents diagnostics
 
-Ajoute une synthèse des résultats regroupés par `test_id`.
+Pour les contrôles Source → SAT/MAS/LINK-SAT/LINK-MAS, distingue visuellement :
 
-Pour chaque contrôle, affiche :
+- `identite_absente` : aucune version Vault correspondante trouvée pour l'identité recherchée.
+- `hd_divergent` : identité retrouvée, mais aucun HDIFF correspondant à celui de la source dans la comparaison effectuée.
+- Diagnostic indisponible ou incomplet : lorsque les champs ne permettent pas une conclusion plus précise.
 
-- `test_id` et composant.
-- Nombre d'objets concernés.
-- Nombre de résultats OK, KO et ERROR.
-- Somme des valeurs KO, clairement distinguée du nombre de contrôles KO.
-- Objets et tables concernés, consultables via les filtres.
+Affiche les colonnes divergentes lorsqu'elles ont pu être identifiées.
 
-Conserve la granularité actuelle des résultats : un contrôle peut avoir plusieurs sources et plusieurs tables cibles.
+Lorsque `comparison = indicative`, précise que le diagnostic compare la source à une version Vault de référence et ne constitue pas nécessairement une preuve de la cause métier du KO.
 
-Évite de compter plusieurs fois le même résultat à cause des jointures ou des historiques.
+Lorsque `comparison = indisponible`, affiche `diagnostic_reason` s'il est renseigné.
 
-## 3. Filtres et navigation
+Ne transforme pas un diagnostic indicatif en conclusion certaine et n'invente aucune information manquante.
 
-Ajoute des filtres simples et combinables :
+## 4. Tableau d'investigation des anomalies
 
-- Environnement.
-- Période d'exécution.
-- Objet.
-- Statut.
-- Composant.
-- `test_id`.
-- Table cible et table source lorsqu'elles sont disponibles.
+Pour un contrôle KO sélectionné, ajoute un tableau lisible permettant notamment :
 
-Prévois une navigation pratique :
+- De rechercher une BK, un HK ou une valeur présente dans les détails disponibles.
+- De filtrer sur `anomaly_type`.
+- De filtrer sur les colonnes divergentes, lorsqu'elles existent.
+- De consulter les informations de référence Vault.
+- De sélectionner une anomalie pour afficher ses informations complètes.
+- De copier facilement les identifiants utiles à une investigation dans Hue.
 
-**Vue globale → objet → exécution → contrôle → détails KO.**
+Privilégie une interface simple et réactive.
 
-Réutilise autant que possible les fonctions existantes et les mécanismes de lecture optimisés en D1.
+Les recherches portent sur les détails effectivement récupérés. Ne laisse pas croire qu'une recherche limitée aux 1 000 détails couvre toutes les anomalies du contrôle.
 
-Conserve la consultation actuelle par objet.
+## 5. Synthèse du diagnostic par contrôle
 
-## 4. Indicateurs de synthèse
+Ajoute une petite synthèse pour le contrôle sélectionné :
 
-Clarifie les indicateurs affichés pour éviter les ambiguïtés.
+- Nombre total de KO signalés par `audit_result.value`.
+- Nombre de lignes de détail consultées.
+- Répartition des détails par `anomaly_type`.
+- Colonnes les plus fréquemment signalées dans `mismatch_columns`, lorsque disponibles.
 
-Dans la vue globale, distingue :
+Précise que les répartitions sont calculées sur les **détails disponibles**, et non nécessairement sur l'ensemble des anomalies lorsque la limite de stockage ou de lecture est atteinte.
 
-- Nombre d'objets audités.
-- Nombre d'objets OK / KO / ERROR.
-- Nombre de contrôles KO.
-- Nombre total d'anomalies (`SUM(value)` pour les contrôles KO concernés).
-- Nombre d'exécutions considérées.
+Ne confonds pas `duplicate_count`, nombre de lignes de détail et nombre d'anomalies.
 
-Indique explicitement le périmètre des indicateurs : période, objets sélectionnés et règle de sélection des runs.
+## 6. Cohérence avec les contrôles existants
 
-**Ne cumule pas silencieusement plusieurs exécutions historiques du même objet dans les indicateurs représentant son état actuel.**
+Le dashboard doit rester compatible avec les 13 contrôles actuels :
 
-Conserve une distinction entre état du dernier run par objet et agrégations historiques.
+- Contrôles de comptage et de doublons.
+- Contrôles SAT/MAS/LINK vers HUB.
+- Contrôles LINK vers SAT/MAS.
+- Contrôles Source vers HUB, SAT, MAS, LINK, LINK-SAT et LINK-MAS.
 
-## 5. Exports CSV
+Les champs avancés du diagnostic HDIFF concernent seulement certains contrôles.
 
-Ajoute des exports CSV ciblés :
+Pour les autres, affiche les clés et informations réellement disponibles, sans champs vides inutiles ni classifications artificielles.
 
-- Synthèse globale des objets.
-- Résultats filtrés par contrôle.
-- Anomalies affichées pour un run donné, lorsque les détails sont disponibles.
+Préserve les valeurs NULL, les BK composites, les discriminants MAS et les résultats distincts par source.
 
-Les exports doivent respecter les filtres actifs et les limites de consultation.
+## 7. Export des anomalies diagnostiquées
 
-Ne lance pas de requête exhaustive sur l'historique pour produire un export sans restriction.
+Complète si nécessaire l'export CSV de D2 afin de pouvoir exporter les détails filtrés du contrôle sélectionné.
 
-Préserve correctement les valeurs JSON, accents et caractères spéciaux.
+Inclure les informations structurées disponibles : BK source, HK, HDIFF, type d'anomalie, colonnes divergentes, référence Vault et motif du diagnostic.
 
-## 6. Performance et architecture
+Conserve le JSON brut pour assurer la traçabilité.
 
-Ce lot doit rester compatible avec D1 :
+Respecte les limites de lecture de D1 et n'effectue pas d'extraction exhaustive implicite des tables Hive.
 
-- Exploiter les filtres de partitions `run_date` lorsque cela est fiable.
-- Éviter les requêtes N+1, notamment une requête indépendante par objet.
-- Privilégier les requêtes groupées et les traitements légers côté dashboard.
-- Respecter les mécanismes de cache et leur invalidation.
-- Limiter les volumes transférés depuis Hive/Impala.
-- Garder une interface utilisable lorsque plusieurs mois d'audits sont disponibles.
+## 8. Performance et architecture
 
-Évite toute refactorisation générale de `app.py`. Une extraction de fonctions ciblées est acceptable si elle améliore clairement la lisibilité.
+- Réutilise les accès Hive/Impala et le cache du lot D1.
+- Réutilise la navigation et les filtres du lot D2.
+- Évite les requêtes supplémentaires par anomalie.
+- Analyse et transforme les JSON localement sur les détails déjà récupérés.
+- Gère les JSON invalides, les champs manquants et les formats inattendus sans faire échouer toute la page.
+- Préserve les performances lorsque le contrôle contient 1 000 lignes de détail.
+- N'introduis pas de refactorisation générale du dashboard.
 
-## 7. Cohérence métier et technique
-
-Respecte le fonctionnement actuel du moteur :
-
-- 13 types de contrôles, avec plusieurs résultats possibles par type.
-- Résultats distincts par source.
-- Tables `audit_run`, `audit_result`, `audit_detail` et `audit_test`.
-- Noms de tables sans suffixe `_v2`.
-- Colonnes `target_table_name`, `target_physical_table_name`, `source_table_name`.
-- Statuts OK / KO / ERROR.
-- Diagnostics HDIFF et `bk_source` conservés.
-
-Ne confonds pas :
-- Statut technique du KSH/YARN et statut fonctionnel des audits.
-- Nombre de contrôles KO et somme des anomalies.
-- `run_date`, `started_at` et date de traitement `-d`.
-- Nombre de lignes dans `audit_detail` et `value` dans `audit_result`.
-
-## 8. Tests
+## 9. Tests
 
 Ajoute des tests ciblés avec données simulées pour vérifier :
 
-1. La sélection du dernier run de chaque objet.
-2. Les objets sans exécution.
-3. Les objets avec plusieurs exécutions historiques.
-4. Les regroupements par `test_id` et composant.
-5. Les contrôles multi-sources.
-6. L'exactitude des compteurs globaux.
-7. Le fonctionnement combiné des filtres.
-8. La navigation vers un run et ses détails.
-9. La cohérence des exports CSV.
-10. L'absence de requêtes N+1 et le respect du cache D1.
+1. L'affichage des diagnostics `identite_absente` et `hd_divergent`.
+2. Les champs `reference`, `comparison` et `diagnostic_reason`.
+3. Les BK simples, composites et multi-HUB.
+4. Les discriminants MAS avec valeurs NULL.
+5. Les colonnes divergentes multiples ou absentes.
+6. Les JSON incomplets, malformés et les contrôles sans diagnostic HDIFF.
+7. La distinction entre `value`, détails disponibles et `duplicate_count`.
+8. Les recherches et filtres combinés.
+9. L'isolation des détails entre plusieurs runs, sources et contrôles.
+10. L'exactitude de l'export CSV.
 
-Exécute ensuite la suite complète des tests du dashboard.
+Exécute ensuite l'ensemble de la suite de tests du dashboard.
 
-## 9. Contraintes
+## 10. Contraintes
 
 - Modifications limitées au dashboard et à ses tests.
-- Préserver intégralement D0 et D1.
-- Ne pas modifier le moteur `raw_vault_tests`, les KSH ou les configurations Spark.
-- Ne pas modifier les schémas ou données Hive.
-- Aucun lancement réel de KSH/YARN/Hive.
+- Préserve intégralement les lots D0, D1 et D2.
+- Aucune modification du moteur `raw_vault_tests`, des 13 contrôles ou de leurs diagnostics.
+- Aucune modification des tables ou schémas Hive.
+- Aucun changement des KSH et configurations Spark.
+- Aucun lancement réel de KSH, Hive, Impala ou YARN.
 - Aucun commit, push ni déploiement.
-- Ne pas commencer D3 : diagnostic avancé, comparaison historique et tendances restent hors périmètre.
+- Ne commence pas D3-B : comparaison historique de deux runs et tendances temporelles.
 
-## 10. Bilan attendu
+## 11. Bilan attendu
 
 Présente :
 
-1. Les nouvelles fonctionnalités implémentées.
-2. Les fichiers et fonctions modifiés.
-3. Les règles exactes de sélection et d'agrégation des runs.
-4. Les requêtes SQL créées ou modifiées.
-5. Les limites de consultation et d'export.
-6. Les tests exécutés et leurs résultats.
-7. Les éventuelles limites ou améliorations restantes.
+- Les fonctionnalités de diagnostic ajoutées.
+- Les fichiers et fonctions modifiés.
+- La structure de la nouvelle interface.
+- Les règles d'interprétation de `key_values`.
+- Les cas où le diagnostic est indicatif ou indisponible.
+- Les limites de consultation des détails et des exports.
+- Les tests exécutés et leurs résultats.
+- Les éventuels points restant à valider manuellement dans Streamlit DEV.
 
-**Objectif final : disposer d'une vue de pilotage multi-objets fiable et lisible, permettant de passer rapidement d'une situation globale à l'analyse d'un contrôle précis, sans perdre les performances et la robustesse acquises dans D0 et D1.**
-
-
-
-
+**Objectif final : permettre à un Data Engineer de sélectionner un contrôle KO et de comprendre rapidement quelle identité est concernée, quelles données diffèrent et quelle référence Vault a été utilisée pour le diagnostic, sans devoir interpréter manuellement un JSON complexe.**
