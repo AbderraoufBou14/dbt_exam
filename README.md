@@ -1,127 +1,51 @@
-# Dashboard Raw Vault Audit — Bilan général de l'existant
+Je valide une évolution légère du dashboard Streamlit **Raw Vault Audit**, en m'appuyant sur ton bilan de l'existant (`bilan_dashboard_existant.md`).
 
-Je souhaite préparer une refonte de l'expérience utilisateur du dashboard Streamlit Raw Vault Audit.
+L'objectif est de rendre le dashboard **plus simple, lisible et efficace pour le pilotage des contrôles et l'investigation des KO**, sans engager une refonte importante.
 
-Avant toute modification, réalise une **analyse complète de l'état actuel du dashboard à partir du code réellement présent dans le dépôt**, en tenant compte des évolutions D0, D1, D2 et D3-A effectivement implémentées.
+Je souhaite avancer en 3 étapes :
 
-**Il s'agit uniquement d'une analyse : ne modifie aucun fichier, ne lance aucun KSH, ne réalise aucun commit.**
+**1. Modularisation minimale**
 
-## 1. Architecture actuelle
+Réorganiser le code autour de seulement 4 fichiers :
+- `app.py` : point d'entrée Streamlit, navigation et affichage.
+- `data.py` : connexion Impala, requêtes SQL, cache et récupération des résultats.
+- `launcher.py` : lancement KSH, verrouillage et suivi des traitements.
+- `styles.css` : conserver les styles existants.
 
-Présente :
-- L'arborescence du dashboard et le rôle de chaque fichier.
-- Les principales fonctions et leurs responsabilités.
-- Le fonctionnement des accès aux données Hive/Impala.
-- Les mécanismes de cache, de filtrage et de rafraîchissement.
-- Les interactions avec le moteur Raw Vault et les KSH.
+Éviter toute architecture complexe : pas de classes ou de couches supplémentaires inutiles. Conserver les mécanismes déjà fonctionnels et les tests pertinents.
 
-Précise les éventuelles responsabilités mélangées ou redondantes.
+**2. Simplification de l'interface**
 
-## 2. Parcours utilisateur et organisation de l'interface
+Réorganiser l'expérience utilisateur autour de trois parcours clairement séparés :
+- **Vue globale** : dernier audit par objet, statuts OK/KO/ERROR/Aucun audit, nombre de contrôles KO, accès direct aux objets problématiques.
+- **Vue objet** : historique des exécutions, résultats des contrôles, filtres par statut et famille de contrôles.
+- **Diagnostic KO** : accès direct aux anomalies, avec identification du contrôle, table source/cible, BK/HK/HDIFF/discriminants, nature de l'anomalie et informations de diagnostic disponibles.
 
-Reconstitue précisément l'interface telle qu'elle est codée aujourd'hui :
+Conserver les modes de lancement existants : un objet, plusieurs objets et `all`, mais les présenter dans une section distincte du suivi des résultats.
 
-- Pages, sections, onglets et sidebar.
-- Ordre d'affichage des informations.
-- Filtres disponibles et leur portée.
-- Navigation entre vue globale, objets, runs, contrôles et détails KO.
-- Comportement des boutons et interactions.
-- Possibilités de revenir à une vue précédente.
+Réduire les tableaux trop larges, les informations répétées, les messages techniques inutiles et les sélections successives.
 
-Pour chaque section, indique **ce que voit l'utilisateur, ce qu'il peut faire et les éventuelles limites UX**.
+**3. Amélioration du parcours d'investigation**
 
-## 3. Couverture fonctionnelle des besoins d'audit
+Permettre de passer simplement de :
 
-Évalue précisément comment le dashboard présente :
+Vue globale → Objet KO → Contrôle KO → Détails des anomalies.
 
-- Un lancement global `all` et les exécutions individuelles.
-- Les objets OK, KO, ERROR ou sans audit.
-- Les résultats des 13 types de contrôles.
-- Les contrôles par famille : comptages/doublons, source → Vault, intégrité HUB/LINK/SAT/MAS.
-- Les résultats distincts par table source et cible.
-- La navigation vers les anomalies.
-- Les diagnostics `identite_absente` et `hd_divergent`.
-- Les BK source, HK, HDIFF, discriminants MAS, colonnes divergentes, références Vault et motifs de diagnostic.
-- Les contrôles qui ne disposent pas de diagnostic HDIFF.
-- L'historique, les comparaisons entre runs et les exports.
+Organiser les contrôles selon les familles métier existantes :
+- Comptages et doublons.
+- Source → Raw Vault (BK, HK, HDIFF, discriminants).
+- Intégrité référentielle HUB/LINK/SAT/MAS.
 
-Distingue clairement **fonctionnalité complète, partielle ou absente**. Ne suppose pas qu'une fonctionnalité existe simplement parce qu'elle avait été prévue dans un lot.
+Conserver les 13 types de contrôles et leurs identifiants techniques. Ne pas inventer de diagnostic lorsque les informations ne sont pas disponibles.
 
-## 4. Données et cohérence des indicateurs
+**Contraintes importantes**
 
-Pour chaque indicateur ou tableau affiché, précise :
+- Réutiliser au maximum le code existant.
+- Aucun changement du moteur `raw_vault_tests`, des tables `AUDIT_*`, du KSH ou des configurations.
+- Préserver les fonctionnalités déjà développées (D0, D1, D2, D3-A), les exports et les diagnostics.
+- Ne pas modifier les règles de calcul des indicateurs.
+- Éviter les fonctionnalités secondaires : graphiques complexes, comparaisons avancées, historique analytique élaboré.
+- Adapter et exécuter les tests nécessaires sans multiplier inutilement les nouveaux tests.
+- Aucun commit ni push.
 
-- La table Hive utilisée.
-- Les colonnes interrogées.
-- La règle SQL ou Python de calcul.
-- Le périmètre : dernier run, runs filtrés, objet unique ou plusieurs objets.
-- La gestion des différents `run_id`.
-- La distinction entre `status`, `value`, `duplicate_count` et nombre de détails.
-- La manière dont sont exploités `run_date`, `started_at` et la date de traitement KSH.
-
-Vérifie particulièrement les risques de confusion entre :
-- Réussite technique et statut fonctionnel.
-- Nombre de contrôles KO et nombre d'occurrences KO.
-- Dernier run d'un objet et dernière campagne `all`.
-- Plusieurs résultats d'un même `test_id` provenant de sources distinctes.
-
-## 5. Diagnostic et investigation
-
-Analyse en détail le parcours permettant à un Data Engineer de partir d'un contrôle KO pour retrouver :
-
-1. La source et la cible concernées.
-2. La règle de comparaison.
-3. La BK métier originale.
-4. Le HK, le HDIFF et les discriminants éventuels.
-5. Le type de diagnostic et les colonnes divergentes.
-6. La version Vault de référence.
-7. Les informations nécessaires pour poursuivre l'investigation dans Hue.
-
-Indique ce qui est déjà accessible directement, ce qui exige plusieurs manipulations et ce qui reste uniquement visible dans le JSON brut.
-
-## 6. Performance, robustesse et maintenabilité
-
-Fais un état des lieux ciblé :
-
-- Requêtes exécutées lors de l'ouverture et des interactions.
-- Pruning des partitions et limites de lecture.
-- Cache Streamlit et invalidation.
-- Requêtes redondantes ou N+1.
-- Gestion des erreurs et des données manquantes.
-- Sécurité et concurrence des lancements.
-- Lisibilité du code et organisation des fonctions.
-- Couverture des tests existants.
-
-Signale uniquement les problèmes démontrables ou les risques clairement identifiés.
-
-## 7. Bilan UX critique
-
-En te plaçant du point de vue d'un Data Engineer qui doit superviser et investiguer les audits, identifie :
-
-- Les informations réellement prioritaires.
-- Les informations secondaires qui prennent trop de place.
-- Les parcours trop longs ou complexes.
-- Les filtres mal positionnés ou ambigus.
-- Les tableaux difficiles à comprendre.
-- Les fonctionnalités redondantes.
-- Les informations importantes disponibles mais insuffisamment mises en valeur.
-
-Ne propose pas encore de refonte détaillée ou de nouvelles fonctionnalités. Nous allons décider de la future organisation après comparaison avec des captures de l'interface.
-
-## 8. Format du bilan attendu
-
-Fournis un rapport structuré avec :
-
-1. **Cartographie de l'interface actuelle**, dans son ordre réel d'affichage.
-2. **Inventaire des fonctionnalités**, avec statut complet/partiel/absent.
-3. **Cartographie des données et indicateurs** avec leurs règles de calcul.
-4. **Analyse des parcours d'investigation KO**.
-5. **Points forts à conserver**.
-6. **Problèmes UX et techniques identifiés**, classés par importance.
-7. **Synthèse des limites principales** pour préparer notre future refonte.
-
-Appuie les constats techniques importants sur les **fichiers, fonctions et numéros de ligne** du dépôt.
-
-Reste factuel, précis et suffisamment détaillé pour qu'une autre personne puisse comprendre le fonctionnement réel du dashboard sans avoir accès au code.
-
-**Aucune implémentation, aucune modification, aucun commit. Je souhaite uniquement le bilan de l'existant.**
+**Méthode :** commence uniquement par la modularisation minimale (étape 1). Vérifie les imports, l'exécution de l'application et les tests, puis présente-moi un bilan des fichiers modifiés. N'engage pas les étapes 2 et 3 avant mon retour.
