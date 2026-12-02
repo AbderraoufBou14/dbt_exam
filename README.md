@@ -1,216 +1,116 @@
-# Dashboard Raw Vault Audit — Étape 1 : Réorganisation et simplification de l'interface
+# Dashboard Raw Vault Audit — Étape 2 : Organisation des contrôles et accès aux KO
 
-Nous poursuivons l'évolution du dashboard Streamlit après sa modularisation.
+Nous poursuivons la simplification du dashboard Streamlit après l'étape 1 (navigation en trois vues).
 
-**Objectif : obtenir une interface simple, claire et efficace pour les MOA et les développeurs en DEV/REC.**
+**Objectif : rendre l'analyse des contrôles simple, lisible et efficace pour les MOA et les développeurs en DEV/REC.**
 
-Le dashboard possède déjà les fonctionnalités nécessaires. Il faut principalement les réorganiser, supprimer les redondances et faciliter la navigation.
+Cette étape concerne principalement la vue **« Analyse d'un objet »**. Conserve la navigation et les fonctionnalités existantes.
 
-## 1. Structure générale
+## 1. Regrouper les contrôles par familles fonctionnelles
 
-Organise l'application autour de **3 vues principales**, accessibles depuis une navigation simple et toujours visible :
+Organise les 13 types de contrôles existants en trois familles :
 
-1. **Vue globale** — Superviser les audits de tous les objets.
-2. **Analyse d'un objet** — Examiner les contrôles et les anomalies d'un objet.
-3. **Lancement & suivi** — Exécuter les KSH et consulter leur avancement.
+**A. Comptages et doublons**
+- Contrôles de volumétrie.
+- Vérification de l'unicité et des doublons.
+- Affichage des clés concernées et du nombre d'occurrences.
 
-Au démarrage, ouvrir automatiquement la **Vue globale**.
+**B. Source → Raw Vault**
+- Source BK → HUB.
+- Source HK → LINK.
+- Source HK + HDIFF → SAT.
+- Source HK + discriminants + HDIFF → MAS.
+- Source → LINK-SAT / LINK-MAS.
 
-Utilise une navigation pilotée par `st.session_state` permettant de changer de vue depuis le code. Privilégie `st.radio` horizontal ou `st.segmented_control` selon la version Streamlit disponible. Évite les `st.tabs` si elles empêchent la navigation directe ou exécutent les vues masquées.
+Cette famille permet de vérifier que les identités et versions attendues depuis les sources sont retrouvées dans le Raw Vault.
 
-**Une seule vue doit être rendue et ses données chargées à la fois.**
+**C. Intégrité Raw Vault**
+- Relations SAT/MAS → HUB.
+- Références LINK → HUB.
+- Relations LINK ↔ SAT/MAS existantes dans les contrôles actuels.
 
-## 2. Vue globale — Page d'accueil
+Utilise les véritables `test_id` du moteur pour construire une correspondance explicite avec ces familles. N'invente aucun contrôle et vérifie que tous les types existants sont correctement classés.
 
-L'utilisateur doit comprendre immédiatement l'état du périmètre audité.
+## 2. Nouvelle présentation des résultats
 
-**Organisation de haut en bas :**
+Dans « Analyse d'un objet », conserve le bandeau de sélection de l'objet et du run, ainsi que les indicateurs OK/KO/ERROR.
 
-**A. Bandeau de synthèse**
+En dessous, affiche les trois familles de contrôles.
 
-Afficher quatre indicateurs :
-- Objets audités.
-- Objets OK.
-- Objets KO.
-- Objets ERROR.
+Pour chaque famille :
+- Nom compréhensible.
+- Nombre de contrôles OK, KO et ERROR.
+- Tableau des résultats appartenant à cette famille.
 
-Afficher également les objets sans audit lorsque le référentiel d'objets permet de les identifier.
+Dans chaque tableau, afficher uniquement les colonnes utiles :
 
-Les indicateurs doivent être calculés à partir du **dernier run disponible de chaque objet**, sans cumuler les anciennes exécutions.
+| Statut | Contrôle | Table cible | Source | Anomalies |
+|---|---|---|---|---|
 
-**B. Tableau principal des objets**
+- Afficher un libellé fonctionnel compréhensible pour le contrôle, tout en conservant son `test_id` accessible.
+- Afficher les KO et ERROR en premier, puis les OK.
+- Conserver la distinction entre plusieurs sources pour une même cible.
+- Utiliser `value` selon la signification réelle du contrôle, sans le présenter systématiquement comme un nombre d'anomalies.
+- Éviter les tableaux très larges et les informations techniques répétitives.
 
-Une ligne par objet avec :
-- Nom de l'objet.
-- Statut global.
-- Nombre de contrôles KO.
-- Nombre de contrôles ERROR.
-- Date/heure du dernier audit.
+Prévoir des filtres simples : **Tous / KO / ERROR / OK**, applicables aux résultats.
 
-Trier par priorité : ERROR, KO, puis OK et objets sans audit.
+Les sections peuvent être repliables pour alléger l'écran. Par défaut, mettre en évidence les familles contenant des KO ou ERROR.
 
-Permettre de filtrer rapidement : Tous / KO / ERROR / OK.
+## 3. Accès direct aux anomalies
 
-**C. Navigation directe**
+L'utilisateur doit pouvoir suivre ce parcours :
 
-L'utilisateur sélectionne un objet et clique sur « Analyser », ou utilise directement la sélection du tableau si Streamlit le permet correctement.
+**Objet → Famille → Contrôle KO → Détails des anomalies.**
 
-Cela doit :
-- Mémoriser l'objet sélectionné.
-- Ouvrir automatiquement la vue « Analyse d'un objet ».
-- Charger son dernier run par défaut.
+Lorsqu'un contrôle KO est sélectionné :
+- Afficher ses informations principales : règle vérifiée, source, cible, statut et nombre d'occurrences concernées.
+- Afficher directement les détails disponibles en dessous.
+- Réutiliser le diagnostic D3-A existant : BK source, HK, HDIFF, discriminants, type d'anomalie, colonnes divergentes et référence Vault.
+- Conserver les recherches, filtres, exports CSV et JSON brut.
+- Distinguer clairement le nombre d'occurrences détectées du nombre de détails disponibles.
 
-Ne pas afficher les détails des contrôles ni les JSON d'anomalies dans la vue globale.
+Pour les contrôles OK, afficher un résumé simple de la vérification réussie, sans panneau de diagnostic inutile.
 
-## 3. Analyse d'un objet — Page principale de diagnostic
+Pour les contrôles ERROR, afficher l'information technique disponible sans les présenter comme des KO métier.
 
-Cette vue doit réunir les fonctionnalités actuellement dispersées dans le dashboard.
+**Important :** identifier chaque résultat par son véritable contexte (run, contrôle, composant, cible, source et identifiant disponible). Ne jamais fusionner deux contrôles différents simplement parce qu'ils possèdent le même `test_id`.
 
-**Organisation de haut en bas :**
+## 4. Simplifier l'expérience utilisateur
 
-**A. Sélection**
-- Objet sélectionné, modifiable.
-- Exécution sélectionnée, avec le dernier run par défaut.
-- Date/heure et statut de l'exécution.
+- Éviter les sélections successives inutiles.
+- Permettre de sélectionner un contrôle directement depuis son tableau, si la version Streamlit le permet de façon fiable.
+- Conserver un sélecteur simple en alternative si nécessaire.
+- Ne pas afficher tous les détails KO simultanément.
+- Conserver les informations techniques avancées dans les sections de détail.
+- Ne pas multiplier les graphiques, les indicateurs ou les onglets.
 
-Si l'utilisateur arrive depuis la vue globale, reprendre automatiquement son objet.
+L'objectif est de faciliter l'investigation, pas d'ajouter davantage de composants visuels.
 
-**B. Résumé de l'audit**
+## 5. Contraintes
 
-Afficher :
-- Nombre de contrôles OK.
-- Nombre de contrôles KO.
-- Nombre de contrôles ERROR.
-- Nombre total de résultats de contrôles.
+- Réutiliser le code et les fonctionnalités actuelles.
+- Préserver les trois vues développées à l'étape 1.
+- Ne pas modifier le moteur `raw_vault_tests`, les 13 contrôles, les KSH ou les schémas Hive.
+- Conserver les optimisations de lecture D1, le suivi D0 et les diagnostics D3-A.
+- Aucun nouveau calcul métier ni diagnostic automatique.
+- Ne pas commencer l'étape 3 de finalisation.
+- Pas de refactorisation supplémentaire ni d'architecture complexe.
 
-**C. Tableau des contrôles**
+## 6. Tests et bilan
 
-Afficher les contrôles du run sélectionné, avec :
-- Statut.
-- Nom du contrôle / `test_id`.
-- Composant.
-- Table cible.
-- Table source, si applicable.
-- Nombre d'anomalies (`value`) lorsque pertinent.
+Adapter les tests nécessaires pour vérifier :
+- Le classement correct des 13 types de contrôles.
+- Les compteurs OK/KO/ERROR par famille.
+- La distinction entre plusieurs sources.
+- L'accès au bon détail depuis un contrôle sélectionné.
+- La conservation du run et de l'objet sélectionnés.
+- Les contrôles sans détails et les contrôles ERROR.
 
-Afficher les KO et ERROR en premier, mais conserver l'accès aux OK.
+Exécuter la suite existante du dashboard.
 
-Prévoir un filtre simple par statut.
+Ne lancer aucun KSH/YARN/Hive. Aucun commit ni push.
 
-Ne pas fusionner plusieurs contrôles provenant de sources distinctes.
+Fournir un bilan concis des fichiers modifiés, des familles mises en place, de la navigation vers les anomalies et des tests exécutés.
 
-**D. Détails et diagnostic**
-
-Quand un contrôle KO est sélectionné, afficher immédiatement ses détails en dessous du tableau.
-
-Réutiliser les fonctionnalités D3-A déjà développées :
-- BK source, HK, HDIFF et discriminants.
-- Type d'anomalie.
-- Colonnes divergentes.
-- Référence Vault et motif du diagnostic.
-- Recherche, consultation JSON brut et export CSV.
-
-Afficher clairement le nombre d'anomalies détectées et le nombre de détails disponibles.
-
-Ne pas afficher les gros tableaux de détails tant qu'aucun contrôle n'est sélectionné.
-
-**Important :** le regroupement des contrôles par familles métier sera traité à l'étape suivante. Ne l'implémente pas maintenant.
-
-## 4. Lancement & suivi
-
-Regroupe dans cette vue toutes les fonctionnalités d'exécution existantes.
-
-**A. Lancement**
-
-Conserver les trois modes :
-- Un objet.
-- Plusieurs objets.
-- Tous les objets (`all`).
-
-Conserver l'environnement et la date de traitement nécessaires au KSH.
-
-**B. Suivi**
-
-Afficher les traitements actifs et leur statut :
-- Objet(s) concerné(s).
-- Heure de lancement.
-- État du traitement.
-- Résultat technique.
-- Accès aux logs disponibles.
-
-Conserver intégralement les protections D0 contre les doubles lancements.
-
-**C. Consultation après exécution**
-
-À la fin d'un traitement, proposer un accès simple vers les résultats dans « Analyse d'un objet », lorsque le run correspondant est identifié de façon fiable.
-
-Ne pas confondre réussite technique du KSH avec résultats fonctionnels OK/KO.
-
-## 5. Sidebar et présentation
-
-Simplifie la sidebar au maximum.
-
-Conserver principalement :
-- Sélection DEV / REC.
-- Navigation entre les trois vues.
-- Rafraîchissement manuel.
-
-Placer les filtres spécifiques dans leur vue respective, plutôt que de multiplier les filtres globaux.
-
-Éviter :
-- Les titres et indicateurs répétés.
-- Les grands espaces inutiles.
-- Les tableaux très larges par défaut.
-- Les nombreuses sections repliables imbriquées.
-- Les sélecteurs successifs lorsqu'une sélection précédente suffit.
-
-Conserver le CSS existant et utiliser les composants natifs Streamlit autant que possible.
-
-## 6. Cohérence et fiabilité
-
-- Conserver les règles de sélection du dernier run par objet.
-- Ne pas mélanger les résultats de plusieurs `run_id`.
-- Préserver les contrôles multi-sources.
-- Distinguer dates de traitement, `run_date` et `started_at`.
-- Ne jamais afficher OK pour un audit absent, incomplet ou techniquement en erreur.
-- Conserver les accès Hive, le cache et le filtrage développés en D1.
-- Lors d'un changement d'environnement ou d'objet, réinitialiser les sélections devenues invalides.
-- Gérer proprement les cas sans données ou connexion indisponible.
-
-## 7. Périmètre et tests
-
-Réutilise les fichiers issus de la modularisation (`app.py`, `data.py`, `launcher.py`, CSS) et les fonctions existantes.
-
-Ne développe pas une nouvelle architecture.
-
-Ne modifie pas :
-- Le moteur `raw_vault_tests`.
-- Les KSH et configurations.
-- Les tables ou schémas Hive.
-- Les règles de calcul des contrôles et indicateurs.
-
-Ne commence pas les étapes suivantes : familles métier, nouveaux diagnostics, analyses historiques ou graphiques avancés.
-
-Adapte les tests existants et vérifie particulièrement :
-- Navigation entre les trois vues.
-- Passage Vue globale → Analyse d'un objet.
-- Conservation de l'objet et du run sélectionnés.
-- Changement d'environnement.
-- Absence de chargement inutile des vues masquées.
-- Préservation des fonctionnalités de lancement, consultation et export.
-
-Exécute la suite de tests du dashboard.
-
-Aucun lancement réel KSH/YARN/Hive. Aucun commit ni push.
-
-## 8. Bilan attendu
-
-Fournis un bilan court :
-1. Organisation finale des trois vues.
-2. Fichiers modifiés.
-3. Sections supprimées, déplacées ou simplifiées.
-4. Fonctionnement de la navigation.
-5. Tests exécutés.
-6. Éléments à vérifier visuellement dans Streamlit.
-
-**Consigne principale : privilégie le déplacement et la réutilisation des composants existants plutôt que leur réécriture. Je veux une interface simple et fiable, pas une refonte technique importante.**
+**Consigne principale : privilégier la simplicité. La MOA doit comprendre les résultats sans connaître tous les codes techniques, et le développeur doit pouvoir accéder rapidement aux informations nécessaires pour investiguer un KO dans Hue.**
