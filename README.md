@@ -1,51 +1,73 @@
-Je valide une évolution légère du dashboard Streamlit **Raw Vault Audit**, en m'appuyant sur ton bilan de l'existant (`bilan_dashboard_existant.md`).
+## Dashboard Raw Vault Audit — Étape 1 : Simplification de la navigation
 
-L'objectif est de rendre le dashboard **plus simple, lisible et efficace pour le pilotage des contrôles et l'investigation des KO**, sans engager une refonte importante.
+Nous poursuivons l'amélioration du dashboard Streamlit après la modularisation minimale.
 
-Je souhaite avancer en 3 étapes :
+**Objectif : rendre l'interface simple, claire et pratique pour les MOA et les développeurs en DEV/REC, sans ajouter de complexité technique.**
 
-**1. Modularisation minimale**
+### 1. Nouvelle organisation
 
-Réorganiser le code autour de seulement 4 fichiers :
-- `app.py` : point d'entrée Streamlit, navigation et affichage.
-- `data.py` : connexion Impala, requêtes SQL, cache et récupération des résultats.
-- `launcher.py` : lancement KSH, verrouillage et suivi des traitements.
-- `styles.css` : conserver les styles existants.
+Réorganise l'interface autour de **3 onglets principaux** :
 
-Éviter toute architecture complexe : pas de classes ou de couches supplémentaires inutiles. Conserver les mécanismes déjà fonctionnels et les tests pertinents.
+**Vue globale**
+- Afficher la synthèse des derniers audits par objet.
+- Présenter clairement les objets OK, KO, ERROR et sans audit.
+- Afficher les principaux indicateurs et le tableau des objets.
+- Permettre de sélectionner directement un objet pour l'analyser.
 
-**2. Simplification de l'interface**
+**Analyse d'un objet**
+- Sélectionner un objet et une exécution.
+- Afficher les résultats des contrôles OK/KO/ERROR.
+- Conserver l'accès aux détails KO, aux diagnostics et aux exports existants.
+- Prévoir l'accès direct depuis la vue globale vers l'objet sélectionné.
 
-Réorganiser l'expérience utilisateur autour de trois parcours clairement séparés :
-- **Vue globale** : dernier audit par objet, statuts OK/KO/ERROR/Aucun audit, nombre de contrôles KO, accès direct aux objets problématiques.
-- **Vue objet** : historique des exécutions, résultats des contrôles, filtres par statut et famille de contrôles.
-- **Diagnostic KO** : accès direct aux anomalies, avec identification du contrôle, table source/cible, BK/HK/HDIFF/discriminants, nature de l'anomalie et informations de diagnostic disponibles.
+**Lancement**
+- Regrouper les fonctions existantes de lancement KSH et de suivi.
+- Conserver les modes objet unique, plusieurs objets et `all`.
+- Préserver les protections contre les lancements concurrents et les informations de suivi développées en D0.
 
-Conserver les modes de lancement existants : un objet, plusieurs objets et `all`, mais les présenter dans une section distincte du suivi des résultats.
+### 2. Simplification visuelle
 
-Réduire les tableaux trop larges, les informations répétées, les messages techniques inutiles et les sélections successives.
+- Supprimer les sections et indicateurs redondants.
+- Éviter les tableaux trop larges et les longues successions de blocs.
+- Afficher les informations prioritaires en premier.
+- Placer les options secondaires dans des sections repliables lorsque c'est pertinent.
+- Conserver un style sobre et cohérent avec le CSS existant.
+- Simplifier la sidebar : environnement et filtres réellement utiles.
 
-**3. Amélioration du parcours d'investigation**
+Ne réécris pas les composants déjà fonctionnels si un déplacement ou une réorganisation suffit.
 
-Permettre de passer simplement de :
+### 3. Cohérence fonctionnelle
 
-Vue globale → Objet KO → Contrôle KO → Détails des anomalies.
+- La vue globale doit utiliser une règle explicite de dernier run par objet.
+- Ne pas mélanger les résultats de plusieurs exécutions.
+- Préserver la distinction entre succès technique du KSH et statuts fonctionnels OK/KO/ERROR.
+- Conserver les contrôles distincts par source.
+- Respecter les différences entre date de traitement KSH, `run_date` et `started_at`.
+- Conserver le fonctionnement du cache et des requêtes optimisées en D1.
 
-Organiser les contrôles selon les familles métier existantes :
-- Comptages et doublons.
-- Source → Raw Vault (BK, HK, HDIFF, discriminants).
-- Intégrité référentielle HUB/LINK/SAT/MAS.
+### 4. Contraintes
 
-Conserver les 13 types de contrôles et leurs identifiants techniques. Ne pas inventer de diagnostic lorsque les informations ne sont pas disponibles.
+- Modifications limitées au dashboard et à ses tests.
+- Réutiliser `app.py`, `data.py`, `launcher.py` et `styles.css` selon la modularisation réalisée.
+- Ne pas modifier le moteur Raw Vault, les tables Hive, le KSH ou les configurations Spark.
+- Aucun nouveau mécanisme complexe ni refactorisation supplémentaire.
+- Ne pas commencer les étapes suivantes : regroupement des contrôles par famille et refonte du diagnostic KO.
+- Aucun commit, push ou déploiement.
 
-**Contraintes importantes**
+### 5. Validation
 
-- Réutiliser au maximum le code existant.
-- Aucun changement du moteur `raw_vault_tests`, des tables `AUDIT_*`, du KSH ou des configurations.
-- Préserver les fonctionnalités déjà développées (D0, D1, D2, D3-A), les exports et les diagnostics.
-- Ne pas modifier les règles de calcul des indicateurs.
-- Éviter les fonctionnalités secondaires : graphiques complexes, comparaisons avancées, historique analytique élaboré.
-- Adapter et exécuter les tests nécessaires sans multiplier inutilement les nouveaux tests.
-- Aucun commit ni push.
+- Adapter les tests existants concernés par la navigation.
+- Exécuter la suite complète des tests du dashboard.
+- Vérifier que les trois onglets sont accessibles et que la sélection d'un objet depuis la vue globale permet d'ouvrir son analyse.
+- Vérifier que les fonctionnalités de consultation, de lancement et d'export sont préservées.
 
-**Méthode :** commence uniquement par la modularisation minimale (étape 1). Vérifie les imports, l'exécution de l'application et les tests, puis présente-moi un bilan des fichiers modifiés. N'engage pas les étapes 2 et 3 avant mon retour.
+### 6. Bilan attendu
+
+Fournis un retour concis indiquant :
+- Les fichiers modifiés.
+- La nouvelle organisation des trois onglets.
+- Les fonctionnalités déplacées ou simplifiées.
+- Les tests exécutés et leurs résultats.
+- Les éventuelles limites restantes.
+
+**Priorité absolue : simplifier l'expérience utilisateur sans reconstruire le dashboard. Nous voulons une interface efficace, pas un nouveau chantier de développement.**
