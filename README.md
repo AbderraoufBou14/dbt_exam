@@ -1,13 +1,25 @@
-À partir du contexte du ticket DF6DFM-576 et du code applicatif existant, analyse les écarts entre la BV Flux Financiers V1 actuellement implémentée et les exigences fonctionnelles de la V2, qui reste à développer.
+Prépare une passation technique complète de notre session actuelle afin de poursuivre le ticket DF6DFM-576 dans une nouvelle session.
 
-Présente sous forme de tableau :
+Crée ou actualise le fichier `~/contexte_ia/DF6DFm_576/PASSATION.md`.
 
-- Les fonctionnalités et règles de gestion existantes en V1.
-- Les évolutions attendues en V2.
-- Les éléments à conserver, à modifier ou à ajouter.
-- Les fichiers et fonctions potentiellement impactés.
-- Les éventuels points d'ambiguïté ou informations manquantes.
+Conserve notamment :
+- Les analyses réalisées sur la V1.
+- Les écarts fonctionnels et techniques identifiés entre V1 et V2.
+- Les fichiers et fonctions concernés.
+- Les décisions validées ensemble.
+- Les investigations et vérifications effectuées.
+- Les éventuelles modifications et leurs états.
+- Les points ouverts et ambiguïtés.
+- Les prochaines étapes.
 
-Appuie ton analyse sur le code réel et les spécifications fonctionnelles disponibles.
+Ne duplique pas les informations déjà présentes dans CONTEXTE_DF6.md et CONTEXTE_TICKET.md.
 
-Pour le moment, reste dans une démarche de compréhension et d'analyse d'impact. Ne modifie aucun fichier et ne commence aucun développement.
+Ne modifie aucun fichier applicatif.
+
+
+
+Assimile les trois documents de contexte et reprends le travail exactement là où la précédente session s'est arrêtée.
+
+Vérifie la cohérence de la passation avec l'état actuel du dépôt, sans recommencer les analyses déjà réalisées.
+
+Présente brièvement ta compréhension de notre avancement et les prochaines actions, sans modifier le code.
