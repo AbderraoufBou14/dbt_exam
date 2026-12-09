@@ -1,14 +1,20 @@
-Nous arrivons à 85 % d'occupation de la fenêtre de contexte et allons poursuivre dans une nouvelle session.
+Nous poursuivons le travail sur le ticket DF6DFM-576 — BV Flux Financiers V2, dans la continuité des sessions précédentes.
 
-Relis le fichier `~/contexte_ia/DF6DFm_576/PASSATION.md` existant et actualise-le avec les acquis de cette session.
+Pour te mettre en contexte, consulte les trois fichiers suivants :
 
-- Préserve les connaissances et décisions précédentes toujours pertinentes.
-- Intègre les développements, investigations, corrections et décisions de cette session.
-- Actualise l'état des fichiers modifiés et les résultats des tests.
-- Supprime les informations devenues obsolètes et les redondances.
-- Distingue clairement ce qui est terminé, en cours et reste à faire.
-- Précise les prochaines actions à entreprendre.
+- `~/contexte_ia/CONTEXTE_DF6.md` : référentiel technique permanent de l'application DF6 et de son écosystème ICDC.
+- `~/contexte_ia/DF6DFm_576/CONTEXTE_TICKET.md` : exigences fonctionnelles et techniques du ticket.
+- `~/contexte_ia/DF6DFm_576/PASSATION.md` : état consolidé du travail, décisions validées, développements réalisés, tests et prochaines étapes.
 
-Le fichier doit permettre à une nouvelle session de reprendre efficacement le travail sans répéter les investigations déjà réalisées ni perdre les acquis précédents.
+Assimile ces documents et vérifie leur cohérence avec l'état actuel du dépôt Git et des fichiers concernés.
 
-Ne modifie aucun fichier applicatif ni les deux autres fichiers de contexte.
+Préserve les acquis et les décisions des sessions précédentes. Ne recommence pas inutilement les investigations déjà réalisées.
+
+Présente-moi ensuite un bilan synthétique de ta compréhension :
+
+- État actuel du développement.
+- Travaux terminés et validés.
+- Points ouverts et éventuels blocages.
+- Prochaines actions à entreprendre.
+
+Pour le moment, ne modifie aucun fichier et attends mes instructions avant de poursuivre le développement.
