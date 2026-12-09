@@ -1,25 +1,14 @@
-Prépare une passation technique complète de notre session actuelle afin de poursuivre le ticket DF6DFM-576 dans une nouvelle session.
+Nous arrivons à 85 % d'occupation de la fenêtre de contexte et allons poursuivre dans une nouvelle session.
 
-Crée ou actualise le fichier `~/contexte_ia/DF6DFm_576/PASSATION.md`.
+Relis le fichier `~/contexte_ia/DF6DFm_576/PASSATION.md` existant et actualise-le avec les acquis de cette session.
 
-Conserve notamment :
-- Les analyses réalisées sur la V1.
-- Les écarts fonctionnels et techniques identifiés entre V1 et V2.
-- Les fichiers et fonctions concernés.
-- Les décisions validées ensemble.
-- Les investigations et vérifications effectuées.
-- Les éventuelles modifications et leurs états.
-- Les points ouverts et ambiguïtés.
-- Les prochaines étapes.
+- Préserve les connaissances et décisions précédentes toujours pertinentes.
+- Intègre les développements, investigations, corrections et décisions de cette session.
+- Actualise l'état des fichiers modifiés et les résultats des tests.
+- Supprime les informations devenues obsolètes et les redondances.
+- Distingue clairement ce qui est terminé, en cours et reste à faire.
+- Précise les prochaines actions à entreprendre.
 
-Ne duplique pas les informations déjà présentes dans CONTEXTE_DF6.md et CONTEXTE_TICKET.md.
+Le fichier doit permettre à une nouvelle session de reprendre efficacement le travail sans répéter les investigations déjà réalisées ni perdre les acquis précédents.
 
-Ne modifie aucun fichier applicatif.
-
-
-
-Assimile les trois documents de contexte et reprends le travail exactement là où la précédente session s'est arrêtée.
-
-Vérifie la cohérence de la passation avec l'état actuel du dépôt, sans recommencer les analyses déjà réalisées.
-
-Présente brièvement ta compréhension de notre avancement et les prochaines actions, sans modifier le code.
+Ne modifie aucun fichier applicatif ni les deux autres fichiers de contexte.
