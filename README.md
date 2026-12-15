@@ -1,152 +1,131 @@
-Bonjour,
+Dans le cadre du ticket **DF6DFM-75 — Audit Raw Vault DF6**, je prépare une réunion avec la MOA et l'équipe de tests pour présenter les contrôles fonctionnels automatisés et le dashboard Streamlit.
 
-Cette DTI à TRAITER dans la chaine Serveurs : PROD (dbenprodz51005)
+Le testeur souhaite comprendre la logique des quatre tables d'audit produites par le moteur, afin de pouvoir construire un dashboard de monitoring dans Gamera en PREX et PROD.
 
-==> SUR DF6 (bigdata-datahub_finance-df6) :
-================================================
+Analyse l'état actuel du code du moteur d'audit, de la persistance des résultats et du dashboard Streamlit. Produis un compte rendu détaillé, structuré et autonome, que je transmettrai à ChatGPT pour préparer ma présentation.
 
-1- Livraison du package DF6 en PROD :
+### 1. Présentation générale du moteur d'audit
 
-Livrer la version [VERSION_PROD_A_CONFIRMER] validée pour la mise en production.
+- Objectifs fonctionnels et périmètre couvert.
+- Architecture et fonctionnement général.
+- Exploitation des configurations JSON DF6.
+- Sources de données utilisées et périmètre historique contrôlé.
+- Déroulement d'une exécution, du lancement jusqu'à l'écriture des résultats.
+- Granularité des audits : objet, composant Vault, source et type de contrôle.
 
-Chemin du package :
-[CHEMIN_PACKAGE_A_CONFIRMER]
+### 2. Catalogue exhaustif des contrôles automatisés
 
+Présente les contrôles actuellement implémentés en distinguant les deux familles : **Comptage et Qualité**.
 
-================================================
+Pour chaque contrôle, indique dans un tableau :
 
-2- Initialisation des nouveaux objets RAW VAULT :
+- `test_id` exact.
+- Libellé fonctionnel compréhensible par la MOA.
+- Objectif du contrôle.
+- Composants Data Vault concernés.
+- Règle de vérification et granularité.
+- Signification des statuts OK, KO et ERROR, lorsqu'applicables.
+- Signification exacte du compteur `value`.
+- Exemple fonctionnel simple.
+- Informations disponibles pour investiguer un KO.
 
-Lancer les shell mais ne lance pas les LOAD en parallèle s'il te plaît, car plusieurs alimentations écrivent dans le HUB commun "Flux Financiers".
+Confirme le nombre exact de types de contrôles implémentés.
 
-SOUS LE SHELL : XDDF6AJR0_RAW_VAULT.KSH
+### 3. Modèle de données des quatre tables d'audit
 
------- RESULTAT DE CESSION ------
+Analyse en détail :
 
-RESULTAT DE CESSION QUOTIDIEN :
+- `AUDIT_TEST`
+- `AUDIT_RUN`
+- `AUDIT_RESULT`
+- `AUDIT_DETAIL`
 
-./XDDF6AJR0_RAW_VAULT.KSH -d [DATE_INIT_PROD] -t create -c raw -b resultat_cession_quot true
+Pour chacune, précise :
 
-./XDDF6AJR0_RAW_VAULT.KSH -d [DATE_INIT_PROD] -t load -c raw -b resultat_cession_quot true
+- Nom physique actuel et base Hive.
+- Rôle fonctionnel et technique.
+- Granularité d'un enregistrement.
+- Dictionnaire exhaustif des colonnes : nom, type, signification et exemple fictif.
+- Identifiants, clés logiques et partitions.
+- Relations et cardinalités avec les autres tables.
+- Conditions et mécanismes d'écriture.
+- Gestion de l'historique et des relances.
 
+Produis également un schéma relationnel des quatre tables.
 
-RESULTAT DE CESSION MENSUEL :
+Explique particulièrement les champs `run_id`, `test_id`, `run_date`, `status`, `value`, `source_table_name`, `key_values` et `duplicate_count`, selon leur implémentation réelle.
 
-./XDDF6AJR0_RAW_VAULT.KSH -d [DATE_INIT_PROD] -t create -c raw -b resultat_cession_mens true
+Précise la différence entre le nombre total d'anomalies détectées et le nombre de détails KO persistés.
 
-./XDDF6AJR0_RAW_VAULT.KSH -d [DATE_INIT_PROD] -t load -c raw -b resultat_cession_mens true
+### 4. Exemple complet d'exploitation des quatre tables
 
+Construis un scénario représentatif avec des données fictives, montrant :
 
------- RESULTAT DE CESSION FIFO ------
+- Le lancement d'un audit sur un objet.
+- Les enregistrements associés dans les quatre tables.
+- Un contrôle OK et un contrôle KO.
+- La navigation du résultat global jusqu'aux anomalies individuelles.
+- La lecture des clés métier, des HK, des HDIFF et des diagnostics, lorsque disponibles.
 
-./XDDF6AJR0_RAW_VAULT.KSH -d [DATE_INIT_PROD] -t create -c raw -b resultat_cession_fifo_quot true
+Fournis les requêtes SQL permettant de retrouver ces informations en reliant correctement les tables.
 
-./XDDF6AJR0_RAW_VAULT.KSH -d [DATE_INIT_PROD] -t load -c raw -b resultat_cession_fifo_quot true
+### 5. Dashboard Streamlit actuel
 
+Présente les fonctionnalités réellement implémentées dans chaque espace :
 
------- PRODUITS FI YTD DOPE ------
+- Vue globale.
+- Analyse d'un objet.
+- Lancement et suivi.
+- Synthèse par famille et type de contrôle.
 
-PRODUITS FI YTD DOPE QUOTIDIEN :
+Pour chaque fonctionnalité, explique :
 
-./XDDF6AJR0_RAW_VAULT.KSH -d [DATE_INIT_PROD] -t create -c raw -b produits_fi_ytd_dope_quot true
+- Les informations affichées.
+- Les tables et colonnes exploitées.
+- Les règles de calcul des indicateurs.
+- Les filtres disponibles.
+- Le parcours utilisateur pour identifier et investiguer une anomalie.
 
-./XDDF6AJR0_RAW_VAULT.KSH -d [DATE_INIT_PROD] -t load -c raw -b produits_fi_ytd_dope_quot true
+Explique notamment la logique de sélection des derniers runs, les agrégations par objet et par contrôle, ainsi que la gestion des objets non audités.
 
+### 6. Exploitation des résultats dans Gamera en PREX et PROD
 
-PRODUITS FI YTD DOPE MENSUEL :
+Indépendamment de la technologie Streamlit, identifie les informations que les quatre tables permettent de restituer dans un outil de monitoring externe :
 
-./XDDF6AJR0_RAW_VAULT.KSH -d [DATE_INIT_PROD] -t create -c raw -b produits_fi_ytd_dope_mens true
+- Indicateurs globaux de qualité.
+- Couverture des audits.
+- Suivi des objets OK, KO, ERROR et non audités.
+- Résultats par famille et type de contrôle.
+- Historique et évolution des anomalies.
+- Identification des régressions potentielles.
+- Consultation des détails KO.
 
-./XDDF6AJR0_RAW_VAULT.KSH -d [DATE_INIT_PROD] -t load -c raw -b produits_fi_ytd_dope_mens true
+Fournis quelques requêtes SQL représentatives et explique les précautions d'agrégation, de granularité, de partitionnement et de sélection des runs.
 
+Distingue les fonctionnalités propres à Streamlit de celles reproductibles directement à partir des quatre tables.
 
-================================================
+Identifie les prérequis, limites et questions à clarifier avant une exploitation en PREX et PROD. Ne suppose aucune capacité de Gamera qui ne soit pas documentée.
 
-3- Création des boîtes CTRLM :
+### 7. Synthèse fonctionnelle destinée à la MOA et aux testeurs
 
------- RESULTAT DE CESSION ------
+Résume avec un vocabulaire accessible :
 
-* 1 ère BOITE CTRLM : XDDF6AJR25_RESULTAT_CESSION_QUOT (cf. Dossier CTRLM DF6 page : 58) SOUS LE SHELL XDDF6AJR0_RAW_VAULT.KSH
+- Ce que le moteur contrôle.
+- Ce qu'un résultat OK ou KO signifie réellement.
+- Comment interpréter et investiguer les anomalies.
+- Ce que le dispositif apporte aux équipes de recette et de monitoring.
+- Ce qu'il ne permet pas de garantir.
+- Les points restant à valider avant son exploitation en PREX et PROD.
 
-PARM 1 : -d date_ctrlm
-PARM 2 : -t load
-PARM 3 : -c raw
-PARM 4 : -b resultat_cession_quot
-PARM 5 : false
+### Consignes impératives
 
-- Ajout de condition de déclenchement : XDSI3AJL21_RESCESEOD
+- Analyse uniquement en lecture seule.
+- Appuie-toi sur le code actuel et non uniquement sur les anciens documents de contexte.
+- Vérifie les schémas physiques DEV en lecture seule si accessibles.
+- Distingue les faits vérifiés dans le code, les observations en DEV et les points non vérifiés.
+- Cite les fichiers et fonctions qui justifient les principales informations techniques.
+- Concentre-toi sur le moteur d'audit, les quatre tables et le dashboard, sans refaire une analyse globale du dépôt DF6.
+- Ne modifie aucun fichier du projet, ne lance aucun audit Spark, ne crée aucune table et n'effectue aucun commit.
+- N'expose aucune donnée métier réelle sensible.
 
-
-* 2 ème BOITE CTRLM : XDDF6AJR25_RESULTAT_CESSION_INTRA (cf. Dossier CTRLM DF6 page : 59) SOUS LE SHELL XDDF6AJR0_RAW_VAULT.KSH
-
-PARM 1 : -d date_ctrlm
-PARM 2 : -t load
-PARM 3 : -c raw
-PARM 4 : -b resultat_cession_quot
-PARM 5 : false
-
-- Ajout de condition de déclenchement : XDSI3AJL21RESCES_INTRA
-
-
-* 3 ème BOITE CTRLM : XDDF6AJR25_RESULTAT_CESSION_MENS (cf. Dossier CTRLM DF6 page : 60) SOUS LE SHELL XDDF6AJR0_RAW_VAULT.KSH
-
-PARM 1 : -d date_ctrlm
-PARM 2 : -t load
-PARM 3 : -c raw
-PARM 4 : -b resultat_cession_mens
-PARM 5 : false
-
-- Ajout de condition de déclenchement : XDSI3AJL22_RESCESEOM
-
-
------- RESULTAT DE CESSION FIFO ------
-
-* 4 ème BOITE CTRLM : XDDF6AJR26_RESULTAT_CESSION_FIFO_INTRA (cf. Dossier CTRLM DF6 page : 61) SOUS LE SHELL XDDF6AJR0_RAW_VAULT.KSH
-
-PARM 1 : -d date_ctrlm
-PARM 2 : -t load
-PARM 3 : -c raw
-PARM 4 : -b resultat_cession_fifo_quot
-PARM 5 : false
-
-- Ajout de condition de déclenchement : XDSI3AJL23_RESCESFIFO_INTRA
-
-
------- PRODUITS FI YTD DOPE ------
-
-* 5 ème BOITE CTRLM : XDDF6AJR27_PRODUITS_FI_YTD_DOPE_QUOT (cf. Dossier CTRLM DF6 page : 62) SOUS LE SHELL XDDF6AJR0_RAW_VAULT.KSH
-
-PARM 1 : -d date_ctrlm
-PARM 2 : -t load
-PARM 3 : -c raw
-PARM 4 : -b produits_fi_ytd_dope_quot
-PARM 5 : false
-
-- Ajout de condition de déclenchement : XDSI3AJL24_PRDFINYTDQUOT
-
-
-* 6 ème BOITE CTRLM : XDDF6AJR27_PRODUITS_FI_YTD_DOPE_MENS (cf. Dossier CTRLM DF6 page : 63) SOUS LE SHELL XDDF6AJR0_RAW_VAULT.KSH
-
-PARM 1 : -d date_ctrlm
-PARM 2 : -t load
-PARM 3 : -c raw
-PARM 4 : -b produits_fi_ytd_dope_mens
-PARM 5 : false
-
-- Ajout de condition de déclenchement : XDSI3AJL25_PRDFINYTDMENS
-
-
-ATTENTION !!!
-
-Ces 6 jobs ne doivent jamais tourner en parallèle entre eux, ni avec les autres traitements Raw Vault qui alimentent le HUB commun "Flux Financiers" (DIVIDENDES, ECHEANCIERS et FLUX PASSES).
-
-
-================================================
-
-4- Monter au plan les 6 boîtes CTRLM après création et vérification.
-
-
-Documents de référence :
-
-- Dossier d'exploitation Control-M DF6 mis à jour.
-- Schéma Control-M DF6 mis à jour.
+Produis un compte rendu Markdown détaillé, autonome et directement exploitable pour préparer la réunion. Restitue-le directement dans ta réponse, sans créer de fichier dans le dépôt Git.
