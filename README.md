@@ -1,178 +1,213 @@
-Nous allons analyser le dépôt applicatif DF5 afin de comprendre précisément son rôle dans l'écosystème Data Finance d'ICDC.
+**Emplacement du dépôt DF5 :** `/home/aboukarma-e/df5` (à adapter si nécessaire).
 
-Je souhaite un premier bilan exhaustif, orienté fonctionnel et métier, fondé sur l'exploration du code applicatif, des configurations et de la documentation disponible.
+Nous allons analyser le périmètre applicatif DF5 afin de comprendre précisément son rôle dans l'écosystème Data Finance d'ICDC.
 
-L'objectif est de constituer un référentiel de connaissances permettant de comprendre DF5 indépendamment, mais également dans ses interactions avec SI3, DF6, DF7 et les autres applications de l'écosystème.
+Avant de commencer, prends connaissance des documents de contexte disponibles dans `/home/aboukarma-e/contexte_ia/` :
 
-Analyse les éléments suivants :
+- CONTEXTE_DF6.md
+- CONTEXTE_SI3.md
+- CONTEXTE_DF7.md
 
-### 1. Présentation générale de DF5
-- Rôle et finalité de l'application.
+Ces documents doivent servir de contexte complémentaire pour comprendre les interactions inter-applicatives, mais les constats concernant DF5 doivent être fondés prioritairement sur son propre code applicatif et ses configurations.
+
+Je souhaite un premier bilan exhaustif consacré aux aspects fonctionnels et métier de DF5.
+
+### 1. Présentation générale
+- Rôle et finalité de DF5.
 - Positionnement dans l'écosystème Data Finance.
-- Besoins fonctionnels et métier couverts.
-- Responsabilités propres à DF5.
-- Principaux utilisateurs et consommateurs identifiables.
+- Besoins fonctionnels couverts.
+- Responsabilités propres à l'application.
+- Principaux utilisateurs et consommateurs.
 
 ### 2. Périmètre métier
-- Inventaire exhaustif des domaines et objets métier traités.
-- Signification fonctionnelle des différents objets.
+- Inventaire des domaines et objets métier traités.
+- Signification fonctionnelle de chaque objet.
+- Granularité métier des données.
+- Principales règles de gestion.
 - Référentiels financiers.
-- Instruments financiers, portefeuilles, tiers, émetteurs, notations, cours et données de marché.
-- Transactions, positions, valorisations et autres domaines, lorsqu'ils existent.
-- Principales règles de gestion et transformations métier.
-- Distinction entre données reçues, données enrichies et données calculées par DF5.
+- Instruments, portefeuilles, transactions, positions, valorisations et autres domaines effectivement identifiés.
+- Distinction entre données reçues, enrichies, calculées et exposées.
 
 ### 3. Sources de données
 - Inventaire des applications et systèmes fournisseurs.
 - Origine, nature et format des données.
-- Sources internes et externes.
-- Données provenant de SI3, DF6, DF7 et des autres applications.
+- Sources SI3, DF6, DF7 et autres sources éventuelles.
 - Fréquences et modalités d'alimentation.
 - Identification des systèmes faisant autorité pour chaque domaine métier.
 
-### 4. Données produites et mises à disposition
-- Inventaire des principales tables, vues et autres objets produits.
+### 4. Données produites et exposition
+- Inventaire des principales tables, vues et datamarts produits.
 - Signification fonctionnelle de chaque famille d'objets.
-- Données de référence mises à disposition.
-- Données enrichies ou calculées.
-- Mécanismes d'exposition et de restitution.
-- Applications et utilisateurs consommateurs.
+- Indicateurs et agrégations métier.
+- Mécanismes de restitution.
+- Applications, outils décisionnels et utilisateurs consommateurs.
+- Interactions éventuelles avec Tableau.
+- Rôle exact de PostgreSQL et de la base DataFinance, si leur utilisation est confirmée.
 
-### 5. Focus sur DataFinance et PostgreSQL
-- Rôle fonctionnel de la base DataFinance.
-- Nature des données qu'elle contient.
-- Responsabilités de DF5 dans son alimentation et sa maintenance.
-- Référentiels stockés et distribués.
-- Identification des données dont DF5 est producteur et de celles dont il est uniquement consommateur ou intermédiaire.
-
-### 6. Interactions inter-applicatives
+### 5. Interactions inter-applicatives
 - Relations DF5 ↔ SI3.
 - Relations DF5 ↔ DF6.
 - Relations DF5 ↔ DF7.
 - Relations avec les autres applications identifiées.
 - Inventaire précis des tables, vues et flux échangés.
+- Distinction entre consommation directe et indirecte.
 - Identification des éventuelles dépendances bidirectionnelles.
-- Conséquences fonctionnelles potentielles d'une évolution ou d'un décommissionnement de SI3.
+
+### 6. Transition du legacy vers la nouvelle architecture
+- Dépendances actuelles de DF5 envers SI3.
+- Données déjà consommées depuis DF6.
+- Éventuelle coexistence des deux circuits d'alimentation.
+- Recouvrements fonctionnels entre les données SI3 et DF6.
+- Conséquences potentielles du décommissionnement de SI3.
+- Évolutions nécessaires ou déjà implémentées dans DF5, lorsqu'elles sont identifiables.
 
 ### 7. Synthèse fonctionnelle
 - Schéma global des flux entrants et sortants.
-- Tableau récapitulatif des domaines et objets métier.
+- Tableau récapitulatif des objets métier.
 - Cartographie des producteurs et consommateurs.
-- Responsabilités respectives de DF5, SI3, DF6 et DF7.
+- Frontières de responsabilité entre SI3, DF5, DF6 et DF7.
 - Points restant à clarifier auprès de l'équipe ou de la MOA.
 
 Pour chaque constat important, indique les fichiers, configurations, fonctions ou requêtes SQL permettant de le justifier.
-
-Ne déduis pas une responsabilité fonctionnelle uniquement à partir du nom d'une table ou d'un module.
 
 Distingue systématiquement les faits vérifiés dans le code, les déductions et les informations restant à confirmer.
 
 Indique la branche et le commit analysés.
 
-Travaille exclusivement en lecture seule. Ne modifie aucun fichier, ne lance aucun traitement et ne réalise aucune écriture dans les bases de données.
+Travaille exclusivement en lecture seule. Ne modifie aucun fichier et ne lance aucun traitement.
 
 Ce bilan sera transmis à un autre assistant pour enrichir notre référentiel de connaissances sur l'écosystème ICDC.
 
 
 
+
+
+
+
+
+
+
+*****************
+
+
+
+
+
+
+**Emplacement du dépôt DF5 :** `/home/aboukarma-e/df5` (à adapter si nécessaire).
+
 Dans la continuité du premier bilan fonctionnel et métier de DF5, je souhaite maintenant un bilan exhaustif consacré à son architecture Data, à sa modélisation et au cycle de vie des données.
 
-L'objectif est de comprendre comment DF5 organise, stocke, transforme, historise et expose ses données, ainsi que ses différences architecturales avec SI3, DF6 et DF7.
+Appuie-toi également sur les documents disponibles dans `/home/aboukarma-e/contexte_ia/` concernant SI3, DF6 et DF7.
 
-Ne présuppose pas que DF5 utilise la même architecture Hadoop/Hive ou les mêmes patterns de modélisation que les autres applications. Identifie son architecture réelle à partir du dépôt.
+L'objectif est notamment de comprendre comment DF5 exploite les données produites par les autres applications, comment il construit ses propres objets et comment il assure leur mise à disposition pour les usages métier.
 
 ### 1. Architecture Data globale
-- Technologies de stockage et de traitement utilisées.
+- Technologies de stockage et de traitement.
 - Organisation des différentes couches de données.
-- Bases de données, schémas et conventions de nommage.
-- Architecture PostgreSQL.
-- Architecture Hive/HDFS, lorsqu'elle existe.
-- Articulation entre les différentes technologies.
+- Bases Hive, schémas PostgreSQL et conventions de nommage.
+- Organisation des répertoires HDFS, lorsqu'ils existent.
+- Articulation entre Hive, HDFS, PostgreSQL et les autres technologies identifiées.
+- Rôle des couches intermédiaires et finales.
 - Schéma global de circulation des données.
 
-### 2. Architecture PostgreSQL et DataFinance
-- Organisation de la base DataFinance.
-- Inventaire des schémas et principales familles de tables.
-- Tables physiques, vues, vues matérialisées et tables intermédiaires.
-- Clés primaires, clés étrangères et contraintes d'intégrité.
-- Index et stratégies de partitionnement.
-- Fonctions, procédures stockées et triggers éventuels.
-- Mécanismes de création, d'alimentation et de maintenance des objets.
-- Responsabilité de DF5 dans la gestion de cette base.
-
-### 3. Modélisation des données
-- Identification des modèles de données utilisés : relationnel, normalisé, dimensionnel, Data Vault, dénormalisé ou autre.
-- Justification à partir des structures réellement présentes.
-- Identification des entités métier.
-- Relations entre les entités.
+### 2. Modélisation des données
+- Identification des modèles réellement utilisés : relationnel, dimensionnel, étoile, flocon, Data Vault, tables dénormalisées ou autres.
+- Justification à partir des structures présentes dans le code.
 - Granularité des principales tables.
-- Clés métier et clés techniques.
-- Gestion de l'unicité et de l'intégrité référentielle.
-- Modélisation des référentiels financiers.
-- Modélisation des données transactionnelles et analytiques, lorsqu'elles existent.
+- Clés métier, clés techniques et clés d'unicité.
+- Relations entre les objets.
+- Dimensions et tables de faits, lorsqu'elles existent.
+- Stratégies de partitionnement et d'indexation.
+- Gestion de l'intégrité référentielle.
 
-### 4. Cycle de vie des données
+### 3. Construction des datamarts et objets d'exposition
+- Inventaire des datamarts et familles de tables d'exposition.
+- Sources utilisées pour construire chaque datamart.
+- Règles de jointure, de filtrage et d'agrégation.
+- Calcul des indicateurs métier.
+- Gestion des dimensions et référentiels.
+- Granularité des données finales.
+- Gestion des dates métier et techniques.
+- Différences entre les données sources et les données restituées.
+
+### 4. Architecture PostgreSQL et DataFinance
+Si leur utilisation est confirmée dans le dépôt :
+
+- Organisation des bases et schémas.
+- Tables physiques, vues et vues matérialisées.
+- Clés primaires, clés étrangères et contraintes.
+- Index et partitionnement.
+- Fonctions, procédures stockées et triggers.
+- Mécanismes d'alimentation et de rafraîchissement.
+- Interfaces JDBC, Sqoop ou autres connecteurs.
+- Responsabilités de DF5 dans la production, la consommation et la distribution des données PostgreSQL.
+
+### 5. Cycle de vie des données
 - Initialisation et chargements récurrents.
 - Chargements complets et incrémentaux.
 - Fonctionnement exact des tables FULL, DELTA et DELTA_HISTO lorsqu'elles existent.
 - Gestion des insertions, mises à jour et suppressions.
-- Historisation et versionnement des référentiels.
+- Historisation et versionnement.
 - Gestion des dates de validité.
 - Déduplication.
-- Modes d'écriture : INSERT, UPDATE, UPSERT, MERGE, append, overwrite ou autres.
+- Modes d'écriture : append, overwrite, INSERT, UPDATE, UPSERT, MERGE ou autres.
 - Purges, archivage et politiques de rétention.
-- Gestion des données courantes par rapport aux données historiques.
-
-### 5. Transformations et règles de construction
-- Mécanismes de passage entre les différentes couches.
-- Jointures, filtres, enrichissements et agrégations.
-- Construction des référentiels.
-- Construction des vues et objets d'exposition.
-- Gestion des dates techniques et métier.
-- Règles de sélection des dernières versions.
-- Rôle des configurations et paramètres.
+- Mécanismes de reconstruction des données.
 
 ### 6. Interfaces Data avec SI3, DF6 et DF7
-- Inventaire des tables et vues consommées depuis les autres applications.
-- Inventaire des objets DF5 consommés par les autres applications.
-- Identification des interfaces PostgreSQL, JDBC, Sqoop, Hive ou autres.
+- Inventaire des tables sources consommées.
+- Identification des tables d'exposition SI3 utilisées par DF5.
+- Identification des objets Raw Vault, Business Vault ou d'exposition DF6 consommés par DF5.
+- Identification des éventuelles sources directes DF7.
 - Mapping entre les tables sources et les tables cibles.
 - Granularité et clés des objets échangés.
+- Filtres et transformations appliqués aux sources.
 - Nature cumulative ou non cumulative des populations.
 - Profondeur historique des données.
-- Identification des éventuels circuits bidirectionnels entre DF5 et SI3.
-- Identification des éventuelles dépendances directes entre DF5 et DF6.
-- Conséquences pour les contrôles de cohérence et de volumétrie entre applications.
+- Identification des dépendances aux référentiels externes.
 
-### 7. Exemples concrets de lineage
+### 7. Comparabilité des données et transition SI3 → DF6
+- Identification des objets DF5 alimentés historiquement depuis SI3 et désormais alimentés depuis DF6, si ce cas existe.
+- Comparaison des structures, granularités et populations.
+- Correspondances entre les anciennes et nouvelles sources.
+- Différences de règles métier et d'historisation.
+- Risques de doublons, pertes de données ou écarts de volumétrie.
+- Possibilités de rapprochement et de réconciliation entre les deux circuits.
+- Implications pour les futurs contrôles de qualité et de cohérence inter-applicatifs.
+
+### 8. Exemples concrets de lineage
 Sélectionne au moins trois objets représentatifs, idéalement :
-- Un référentiel financier.
-- Un objet de données de marché ou de cours.
-- Un objet métier enrichi ou exposé.
+
+- Un datamart de transactions.
+- Un datamart de positions.
+- Un référentiel financier ou un autre objet d'exposition significatif.
 
 Pour chacun, retrace le parcours complet :
+
 - Source initiale.
-- Mécanisme d'ingestion.
 - Tables intermédiaires.
-- Transformations.
+- Transformations et règles métier.
 - Clés et granularité.
+- Filtres et agrégations.
 - Historisation.
+- Modes d'écriture.
 - Table ou vue finale.
 - Consommateurs aval.
 
-### 8. Comparaison architecturale
-- Différences et similitudes entre DF5, SI3, DF6 et DF7.
-- Particularités de la modélisation relationnelle de DF5, si elle est confirmée.
+### 9. Comparaison architecturale
+- Différences et similitudes entre SI3, DF5, DF6 et DF7.
+- Particularités de la modélisation DF5.
 - Différences avec la modélisation Data Vault de DF6.
-- Complémentarité ou éventuels recouvrements entre les couches d'exposition.
-- Implications architecturales d'un éventuel décommissionnement de SI3.
+- Complémentarité entre les couches de données.
+- Positionnement de DF5 dans l'architecture cible.
 
-### 9. Synthèse
+### 10. Synthèse
 - Schéma d'architecture Data.
 - Cartographie des bases, schémas et familles de tables.
-- Tableau récapitulatif des grains, clés et modes d'alimentation.
+- Tableau récapitulatif des granularités, clés et modes d'alimentation.
 - Principaux patterns de modélisation.
-- Points de vigilance et informations restant à confirmer.
+- Risques et points restant à confirmer.
 
 Ne déduis pas la sémantique d'une table uniquement à partir de son nom. Vérifie les DDL, les requêtes SQL, les traitements qui l'alimentent et les modes d'écriture réellement utilisés.
 
@@ -180,23 +215,32 @@ Justifie les constats par des références précises au code et distingue les fa
 
 Indique la branche et le commit analysés.
 
-Travaille exclusivement en lecture seule, sans modification de fichiers, exécution de traitements ou écriture dans les bases de données.
+Travaille exclusivement en lecture seule, sans modification ni exécution de traitements.
 
 
+
+
+
+*****************
+
+
+
+**Emplacement du dépôt DF5 :** `/home/aboukarma-e/df5` (à adapter si nécessaire).
 
 Dans la continuité des deux premiers bilans sur le périmètre fonctionnel et l'architecture Data de DF5, je souhaite un troisième bilan exhaustif consacré à son implémentation technique, à la logique applicative et à son exploitation opérationnelle.
+
+Appuie-toi également sur les documents de contexte SI3, DF6 et DF7 disponibles dans `/home/aboukarma-e/contexte_ia/`.
 
 L'objectif est de comprendre concrètement comment DF5 fonctionne, comment ses traitements sont développés, configurés, exécutés, supervisés et déployés.
 
 ### 1. Organisation du dépôt Git
 - Arborescence détaillée des principaux répertoires.
 - Inventaire des langages et technologies utilisés.
-- Responsabilités des différents modules applicatifs.
-- Organisation des scripts SQL.
-- Organisation des scripts shell et KSH, lorsqu'ils existent.
-- Organisation des configurations et paramètres.
+- Responsabilités des modules applicatifs.
+- Organisation des scripts Python, PySpark, SQL et KSH, lorsqu'ils existent.
+- Organisation des configurations JSON, INI et autres paramètres.
 - Bibliothèques internes et dépendances externes.
-- Identification des éventuels composants legacy.
+- Identification des composants legacy.
 
 ### 2. Architecture logicielle et logique applicative
 - Points d'entrée des traitements.
@@ -208,60 +252,65 @@ L'objectif est de comprendre concrètement comment DF5 fonctionne, comment ses t
 - Séparation entre logique métier, accès aux données et orchestration.
 - Niveau de mutualisation du code.
 
-### 3. Accès aux données et intégration PostgreSQL
-- Mécanismes de connexion aux bases de données.
-- Drivers, connecteurs, JDBC, ORM ou autres technologies utilisées.
-- Organisation de la couche d'accès aux données.
-- Gestion des transactions SQL.
-- Exécution des requêtes, fonctions et procédures stockées.
-- Mécanismes de création et de mise à jour des objets PostgreSQL.
-- Gestion des erreurs et des connexions.
-- Optimisations SQL et mécanismes de performance.
-- Interactions techniques entre PostgreSQL et les plateformes Hadoop/Hive, lorsqu'elles existent.
-
-### 4. Ingestion, transformation et exposition
-- Mécanismes de réception des données.
-- Extraction depuis les applications sources.
+### 3. Ingestion, transformation et exposition
+- Mécanismes de lecture des données sources.
+- Extraction depuis les autres applications.
 - Lecture, parsing et validation des schémas.
 - Transformations SQL, Python, Spark ou autres.
-- Construction et enrichissement des référentiels.
+- Construction des datamarts et référentiels.
+- Gestion des jointures, agrégations et enrichissements.
 - Alimentation des tables et vues.
-- Rafraîchissement des vues matérialisées, lorsqu'elles existent.
+- Rafraîchissement des objets d'exposition.
 - Mécanismes d'export et de mise à disposition.
-- Gestion des fichiers entrants, archives et rejets.
+- Gestion des fichiers intermédiaires, archives et rejets.
+
+### 4. Accès aux données et intégration des technologies
+- Mécanismes de connexion aux bases.
+- Drivers, connecteurs, JDBC, Sqoop, ORM ou autres technologies identifiées.
+- Interactions entre Hive, HDFS et PostgreSQL.
+- Gestion des transactions SQL.
+- Exécution des requêtes, fonctions et procédures stockées.
+- Gestion des connexions et des erreurs.
+- Optimisations SQL et Spark.
+- Gestion des performances et des ressources.
 
 ### 5. Orchestration et exécution
-- Identification des ordonnanceurs utilisés.
-- Intégration avec Control-M, lorsqu'elle existe.
-- Rôle des scripts de lancement.
+- Inventaire des scripts de lancement.
+- Intégration avec Control-M.
+- Ordre d'exécution des traitements.
 - Paramètres d'exécution.
+- Configuration Spark/YARN, lorsqu'elle existe.
 - Dépendances entre traitements.
 - Fréquences et cadences identifiables.
 - Gestion des dates d'exécution.
 - Mécanismes d'initialisation, de reprise et de rejeu.
 - Gestion des traitements en échec.
-- Idempotence des traitements et risques de double chargement.
+- Idempotence et risques de double chargement.
 
 ### 6. Qualité des données et monitoring
 - Contrôles fonctionnels et techniques existants.
 - Contrôles d'intégrité référentielle.
 - Gestion des doublons et des valeurs nulles.
 - Contrôles de volumétrie et de cohérence.
+- Contrôles de rapprochement entre applications.
 - Gestion des erreurs et des rejets.
 - Logs, indicateurs et mécanismes de traçabilité.
 - Tables d'audit et de monitoring éventuelles.
 - Mécanismes de supervision et d'alerte.
 - Limites des contrôles actuellement implémentés.
 - Distinction entre contrôles disponibles dans le code et contrôles effectivement configurés.
+- Comparaison avec le moteur d'audit DF6.
 
 ### 7. Industrialisation et déploiement
-- GitFlow et pipelines CI/CD.
-- GitLab CI, Jenkins ou autres outils identifiés.
+- GitFlow et gestion des branches.
+- Pipelines GitLab CI/CD, Jenkins ou autres outils identifiés.
 - Tests unitaires et tests d'intégration.
+- Couverture réelle des tests.
 - Qualité du code et analyse statique.
 - Packaging et gestion des dépendances.
 - Gestion des versions applicatives.
 - Artifactory et mécanismes de livraison.
+- DTI, Fusion et autres composants de déploiement, lorsqu'ils sont identifiés.
 - Gestion des environnements DEV, REC, PREX et PROD.
 - Paramétrage spécifique aux environnements.
 - Déploiement et migration des schémas de bases de données.
@@ -269,11 +318,13 @@ L'objectif est de comprendre concrètement comment DF5 fonctionne, comment ses t
 
 ### 8. Étude technique de traitements représentatifs
 Sélectionne au moins trois chaînes de traitement significatives, idéalement :
-- Un traitement d'alimentation d'un référentiel PostgreSQL.
-- Un traitement d'intégration de données provenant d'une autre application.
-- Un traitement d'enrichissement ou d'exposition métier.
+
+- Un traitement de construction d'un datamart de transactions.
+- Un traitement de construction d'un datamart de positions.
+- Un traitement d'alimentation d'un référentiel ou d'un autre objet d'exposition.
 
 Pour chaque chaîne :
+
 - Identifie le point d'entrée.
 - Retrace les appels successifs.
 - Identifie les fichiers de configuration.
@@ -283,30 +334,41 @@ Pour chaque chaîne :
 - Explique la gestion des erreurs et la production des logs.
 - Identifie les dépendances amont et aval.
 
-### 9. Comparaison technique avec SI3, DF6 et DF7
+### 9. Dépendances techniques et transition SI3 → DF6
+- Identification des dépendances techniques envers SI3.
+- Identification des dépendances techniques envers DF6.
+- Localisation des configurations et traitements concernés.
+- Éventuels mécanismes de bascule entre les deux sources.
+- Évolutions déjà implémentées ou en cours, si elles sont identifiables.
+- Risques techniques liés au décommissionnement de SI3.
+- Impacts potentiels sur les datamarts et les consommateurs finaux.
+
+### 10. Comparaison technique avec SI3, DF6 et DF7
 - Technologies communes et technologies spécifiques.
 - Différences d'architecture logicielle.
 - Différences dans les mécanismes d'ingestion et d'historisation.
 - Différences dans les mécanismes d'exposition.
-- Bibliothèques et frameworks éventuellement partagés.
+- Bibliothèques et frameworks partagés.
 - Couplages techniques entre applications.
-- Dépendances techniques susceptibles d'être affectées par le décommissionnement de SI3.
+- Particularités de DF5 dans l'écosystème.
 
-### 10. Synthèse technique et guide de prise en main
+### 11. Synthèse technique et guide de prise en main
 - Schéma d'architecture applicative.
 - Cartographie des principaux modules et traitements.
 - Tableau récapitulatif des technologies utilisées.
 - Particularités techniques de DF5.
-- Dette technique, risques et points de vigilance identifiables.
+- Dette technique, risques et points de vigilance.
 - Liste des fichiers et fonctions prioritaires à étudier pour un Data Engineer.
-- Ordre recommandé de lecture du dépôt pour comprendre progressivement l'application.
+- Ordre recommandé de lecture du dépôt.
 - Méthodologie de diagnostic d'une anomalie DF5.
+- Vérifications prioritaires à réaliser ultérieurement en environnement.
 
 Indique la branche, le commit et le périmètre exact analysés.
 
 Appuie chaque constat important sur des références précises aux fichiers, fonctions et requêtes du dépôt, idéalement avec les numéros de ligne.
 
 Distingue systématiquement :
+
 - Les mécanismes implémentés.
 - Les mécanismes effectivement configurés.
 - Les mécanismes dont l'utilisation réelle en production reste à confirmer.
@@ -315,112 +377,4 @@ N'expose aucun secret, identifiant d'authentification ou mot de passe.
 
 Travaille exclusivement en lecture seule : aucune modification, aucun commit, aucun lancement de traitement, aucune écriture dans PostgreSQL, Hive ou HDFS.
 
-Ce bilan sera consolidé avec les deux précédents pour constituer un référentiel complet de connaissances sur DF5 et ses interactions avec l'écosystème Data Finance d'ICDC.
-
-
-
-Nous avons réalisé trois bilans exhaustifs concernant le périmètre applicatif SI3 :
-
-- Bilan fonctionnel et métier.
-- Bilan architecture Data et modélisation des données.
-- Bilan technique et logique du code applicatif.
-
-Je souhaite maintenant consolider l'ensemble de ces connaissances dans un document de contexte permanent, destiné à faciliter nos futures collaborations et à éviter de devoir réexplorer systématiquement le dépôt SI3.
-
-**Fichier à créer :**
-`/home/aboukarma-e/contexte_ia/CONTEXTE_SI3.md`
-
-Prends connaissance du fichier `CONTEXTE_DF6.md` présent dans ce même répertoire afin de conserver une organisation documentaire cohérente.
-
-Appuie-toi sur les trois bilans précédemment réalisés, l'ensemble de nos échanges concernant SI3 et, si nécessaire, une lecture complémentaire ciblée du code applicatif.
-
-Le document doit couvrir :
-
-1. Présentation générale et responsabilités de SI3.
-2. Périmètre fonctionnel et objets métier.
-3. Sources de données et consommateurs.
-4. Architecture Data et organisation Hive/HDFS.
-5. Modélisation, granularité et clés.
-6. Fonctionnement exact des tables FULL, DELTA et DELTA_HISTO.
-7. Mécanismes d'ingestion, d'historisation et d'exposition.
-8. Architecture applicative et organisation du dépôt.
-9. Patterns techniques, configurations et principales fonctions.
-10. Orchestration, exécution, monitoring et déploiement.
-11. Interactions et dépendances avec DF5, DF6 et DF7.
-12. Enjeux liés au décommissionnement du legacy.
-13. Points de vigilance et informations restant à confirmer.
-14. Références aux principaux fichiers et fonctions du code.
-
-**Consignes importantes :**
-
-- Produis un document exhaustif, autonome et structuré, optimisé pour être exploité comme contexte par un assistant IA lors de futures sessions.
-- Ne produis pas un simple résumé des trois bilans : conserve toutes les informations fonctionnelles et techniques significatives.
-- Élimine les répétitions sans perdre les détails utiles.
-- Préserve les noms techniques des tables, modules, fonctions, configurations et patterns.
-- Distingue les faits vérifiés, les déductions et les points restant à confirmer.
-- Indique la date, la branche et le commit de référence.
-- N'expose aucun secret ou paramètre d'authentification.
-
-Crée directement le fichier Markdown à l'emplacement indiqué.
-
-Ne modifie ni le fichier `CONTEXTE_DF6.md` ni le code applicatif SI3.
-
-À la fin, confirme simplement la création du fichier, son emplacement, sa taille, son nombre de lignes et les principales sections couvertes.
-
-
-
-Nous avons réalisé trois bilans exhaustifs concernant le périmètre applicatif DF7 :
-
-- Bilan fonctionnel et métier.
-- Bilan architecture Data et modélisation des données.
-- Bilan technique et logique du code applicatif.
-
-Je souhaite maintenant consolider l'ensemble de ces connaissances dans un document de contexte permanent, destiné à faciliter nos futures collaborations et à éviter de devoir réexplorer systématiquement le dépôt DF7.
-
-**Fichier à créer :**
-`/home/aboukarma-e/contexte_ia/CONTEXTE_DF7.md`
-
-Prends connaissance des fichiers `CONTEXTE_DF6.md` et `CONTEXTE_SI3.md` présents dans ce même répertoire afin de conserver une organisation documentaire cohérente et d'enrichir la compréhension des interactions inter-applicatives.
-
-Appuie-toi sur les trois bilans précédemment réalisés, l'ensemble de nos échanges concernant DF7 et, si nécessaire, une lecture complémentaire ciblée du code applicatif.
-
-Le document doit couvrir :
-
-1. Présentation générale et responsabilités de DF7.
-2. Périmètre fonctionnel et objets métier.
-3. Sources de données et consommateurs.
-4. Flux CACEIS, Alterdomus et autres sources identifiées.
-5. Architecture Data et organisation Hive/HDFS.
-6. Modélisation, granularité, clés métier et identifiants techniques.
-7. Fonctionnement exact des tables FULL, DELTA et DELTA_HISTO.
-8. Mécanismes d'ingestion, de consolidation, d'enrichissement et d'historisation.
-9. Architecture applicative et organisation du dépôt.
-10. Patterns techniques, configurations et principales fonctions.
-11. Orchestration, exécution, monitoring et déploiement.
-12. Contrôles qualité, gestion des rejets et mécanismes de reprise.
-13. Interactions et dépendances avec SI3, DF6 et DF5.
-14. Mappings entre les données sources DF7 et les composants Raw Vault DF6.
-15. Implications pour les contrôles d'audit DF6, notamment les comptages source vs Vault, les HUB multi-sources et la profondeur historique des données.
-16. Enjeux liés au décommissionnement de SI3 et conséquences potentielles sur DF7.
-17. Points de vigilance et informations restant à confirmer.
-18. Références aux principaux fichiers et fonctions du code.
-
-**Consignes importantes :**
-
-- Produis un document exhaustif, autonome et structuré, optimisé pour être exploité comme contexte par un assistant IA lors de futures sessions.
-- Ne produis pas un simple résumé des trois bilans : conserve toutes les informations fonctionnelles et techniques significatives.
-- Élimine les répétitions sans perdre les détails utiles.
-- Préserve les noms techniques des tables, modules, fonctions, configurations et patterns.
-- Documente précisément le fonctionnement du moteur `delta_full`, le calcul de `hash_pk`, les modes INIT et incrémental, ainsi que les mécanismes de purge et de rétention.
-- Distingue les faits vérifiés, les déductions et les points restant à confirmer.
-- Distingue les comportements implémentés dans le code des comportements effectivement observés en environnement.
-- Indique la date, la branche et le commit de référence.
-- N'expose aucun secret ou paramètre d'authentification.
-
-Crée directement le fichier Markdown à l'emplacement indiqué.
-
-Ne modifie ni `CONTEXTE_DF6.md`, ni `CONTEXTE_SI3.md`, ni le code applicatif DF7.
-
-À la fin, confirme simplement la création du fichier, son emplacement, sa taille, son nombre de lignes et les principales sections couvertes.
-
-
+Ce bilan sera consolidé avec les deux précédents pour constituer ultérieurement le fichier CONTEXTE_DF5.md.
