@@ -1,364 +1,199 @@
-## Emplacement du dépôt à analyser
+**Emplacement du dépôt DF7 :** `/home/aboukerma-e/df7` (à adapter si nécessaire).
 
-Chemin : /home/aboukarma-e/[REPERTOIRE_SI3]
+Nous allons analyser le périmètre applicatif DF7 afin de mieux comprendre son rôle dans l'écosystème Data Finance d'ICDC et ses interactions avec DF6, DF5 et SI3.
 
-Attention : ton répertoire de travail actuel est le dépôt DF6. L'analyse demandée concerne exclusivement le dépôt SI3 indiqué ci-dessus.
+Je souhaite un premier bilan exhaustif, orienté fonctionnel et métier, fondé sur l'exploration du code applicatif, des configurations et de la documentation disponible.
 
-## Objectif
+Analyse les éléments suivants :
 
-Produire un bilan fonctionnel et métier exhaustif de l'application SI3 dans l'écosystème data ICDC, afin de comprendre précisément son rôle, ses responsabilités et son périmètre.
+1. **Présentation générale de DF7**
+   - Rôle et finalité de l'application.
+   - Besoins fonctionnels couverts.
+   - Positionnement dans l'écosystème Data Finance.
 
-Analyse le code, les configurations, les documentations disponibles et l'organisation des traitements.
+2. **Périmètre métier**
+   - Inventaire des domaines et objets métier traités.
+   - Signification fonctionnelle de chaque objet.
+   - Granularité métier des données.
+   - Principales règles de gestion et transformations métier.
 
-### 1. Présentation générale de SI3
+3. **Sources de données**
+   - Systèmes et applications fournisseurs.
+   - Origine, nature et format des données.
+   - Focus sur les flux CACEIS et les éventuelles autres sources.
+   - Fréquence et modalités d'alimentation.
 
-- Finalité de l'application.
-- Rôle dans l'écosystème ICDC.
-- Positionnement dans la chaîne de données.
-- Responsabilités principales.
-- Frontières de son périmètre fonctionnel.
+4. **Données produites**
+   - Inventaire des principales tables produites.
+   - Signification métier de ces tables.
+   - Applications et consommateurs aval identifiables.
 
-### 2. Périmètre métier
+5. **Interactions inter-applicatives**
+   - Relations DF7 ↔ SI3.
+   - Relations DF7 ↔ DF6.
+   - Relations DF7 ↔ DF5.
+   - Dépendances avec les autres applications éventuelles.
+   - Identification précise des tables et flux échangés.
 
-Dresse un inventaire exhaustif des objets et domaines métier identifiables dans l'application.
+6. **Synthèse fonctionnelle**
+   - Schéma global des flux.
+   - Tableau récapitulatif des objets métier.
+   - Responsabilités propres à DF7 par rapport aux autres applications.
 
-Pour chaque objet métier, précise :
+Pour chaque constat important, indique les fichiers, configurations ou fonctions qui permettent de le justifier.
 
-- Nom technique et nom fonctionnel.
-- Description et finalité métier.
-- Domaine fonctionnel auquel il appartient.
-- Origine des données.
-- Principaux traitements appliqués.
-- Destination et consommateurs des données, si identifiables.
+Distingue clairement les faits vérifiés dans le code, les déductions et les informations restant à confirmer auprès de la MOA ou de l'équipe.
 
-Regroupe les objets par domaine métier lorsque cela est pertinent.
+Travaille exclusivement en lecture seule. Ne modifie aucun fichier et ne lance aucun traitement.
 
-### 3. Sources de données
+Ce bilan sera transmis à un autre assistant pour enrichir notre référentiel de connaissances sur l'écosystème ICDC.
 
-Identifie :
 
-- Les systèmes et applications sources.
-- Les types de données reçues.
-- Les formats et mécanismes d'alimentation.
-- Les dépendances fonctionnelles amont.
-- Les fréquences d'alimentation, lorsqu'elles sont documentées.
 
-### 4. Données produites et applications consommatrices
 
-- Quelles données SI3 produit-il ?
-- Sous quelles formes sont-elles mises à disposition ?
-- Quelles applications les consomment ?
-- Quels objets ou flux alimentent DF6, DF7 ou DF5 ?
-- SI3 réalise-t-il uniquement de l'ingestion ou également des transformations, enrichissements et contrôles métier ?
 
-### 5. Règles fonctionnelles transversales
+**Emplacement du dépôt DF7 :** `/home/aboukerma-e/df7` (à adapter si nécessaire).
 
-Identifie les principales règles relatives à :
+Dans la continuité du premier bilan fonctionnel et métier de DF7, je souhaite maintenant un bilan exhaustif consacré à son architecture Data, à sa modélisation et au cycle de vie des données.
 
-- La gestion des référentiels.
-- L'historisation.
-- La gestion des données nouvelles et modifiées.
-- Les dates de traitement et dates fonctionnelles.
-- Les contrôles de qualité.
-- La gestion des anomalies et des rejets.
+L'objectif est notamment de comprendre les différences entre DF7 et DF6, sachant que DF6 utilise une modélisation Data Vault pour sa couche Raw Vault, exploitée ensuite par sa couche d'exposition.
 
-### 6. Synthèse
+Analyse les éléments suivants :
 
-Fournis :
+1. **Architecture Data**
+   - Organisation des couches de données.
+   - Bases Hive et conventions de nommage.
+   - Organisation des répertoires HDFS.
+   - Rôle des différentes couches : brute, travail, lac, exposition ou autres.
+   - Schéma global de circulation des données.
 
-- Un tableau récapitulatif des domaines et objets métier.
-- Un schéma textuel des principaux flux amont et aval.
-- Une synthèse du rôle de SI3 dans l'écosystème ICDC.
-- Les points fonctionnels restant à clarifier.
+2. **Modélisation des données**
+   - Identification du ou des modèles de données utilisés : relationnel, dimensionnel, Data Vault, tables dénormalisées ou autre.
+   - Justification à partir des structures réellement présentes dans le code.
+   - Granularité des tables.
+   - Clés métier, clés techniques et clés d'unicité.
+   - Relations entre les objets.
+   - Stratégies de partitionnement.
 
-## Consignes
+3. **Cycle de vie des données**
+   - Initialisation et chargements récurrents.
+   - Fonctionnement exact des tables FULL, DELTA et DELTA_HISTO lorsqu'elles existent.
+   - Gestion de l'historisation.
+   - Déduplication.
+   - Gestion des insertions, mises à jour et suppressions.
+   - Modes d'écriture : append, overwrite, merge ou autres.
+   - Gestion des purges et de la rétention.
 
-- Analyse exclusivement en lecture seule.
-- Recherche les preuves dans le code et les configurations réelles.
-- Cite les fichiers qui justifient les principales conclusions.
-- Distingue les faits confirmés, les déductions et les informations non vérifiées.
-- N'invente pas de signification métier pour les acronymes ou noms techniques ambigus.
-- Ne développe pas en profondeur l'architecture logicielle ni la modélisation physique : elles feront l'objet de deux autres bilans.
-- Ne modifie aucun fichier et ne lance aucun traitement.
-- N'expose aucune donnée métier sensible ni information d'authentification.
+4. **Transformations et règles de construction**
+   - Mécanismes de passage entre les couches.
+   - Filtres, jointures, enrichissements et agrégations.
+   - Gestion des dates techniques et métier.
+   - Rôle des configurations JSON, INI et autres paramètres.
 
-Produis directement dans ta réponse un bilan Markdown détaillé, autonome et exploitable comme document de référence.
+5. **Interfaces Data avec DF6**
+   - Inventaire des tables DF7 consommées par DF6, dans la mesure où elles sont identifiables.
+   - Granularité et clés de ces tables.
+   - Nature cumulative ou non cumulative des populations.
+   - Profondeur historique et éventuelles purges.
+   - Focus sur `lac_caceis_mouvement_delta_histo` et les autres tables CACEIS pertinentes.
+   - Conséquences potentielles pour les contrôles de cohérence source vs Raw Vault DF6.
 
+6. **Exemples concrets de lineage**
+   - Sélectionne au moins trois objets représentatifs.
+   - Retrace leur parcours complet depuis la réception jusqu'à leur mise à disposition.
+   - Identifie les tables, transformations, configurations et clés à chaque étape.
 
+7. **Comparaison architecturale**
+   - Différences et similitudes entre DF7, SI3 et DF6, uniquement lorsque les éléments disponibles permettent de les établir.
+   - Particularités de la modélisation DF7.
 
+Ne déduis pas la sémantique d'une table uniquement à partir de son nom. Vérifie les traitements qui l'alimentent et les modes d'écriture réellement utilisés.
 
+Justifie les constats par des références précises au code et distingue les faits vérifiés des hypothèses.
 
+Travaille exclusivement en lecture seule, sans modification ni exécution de traitements.
 
 
-## Emplacement du dépôt à analyser
 
-Chemin : /home/aboukarma-e/[REPERTOIRE_SI3]
 
-Attention : ton répertoire de travail actuel est le dépôt DF6. L'analyse demandée concerne exclusivement le dépôt SI3 indiqué ci-dessus.
 
-## Objectif
 
-Produire un bilan exhaustif de l'architecture data et de la modélisation des données de SI3.
+**Emplacement du dépôt DF7 :** `/home/aboukerma-e/df7` (à adapter si nécessaire).
 
-Nous savons que DF6 utilise notamment une modélisation Data Vault dans sa couche Raw Vault. Nous souhaitons comprendre précisément quelle architecture et quelle approche de modélisation sont utilisées dans SI3, sans présupposer qu'elles sont identiques à celles de DF6.
+Dans la continuité des deux premiers bilans sur le périmètre fonctionnel et la modélisation Data de DF7, je souhaite un troisième bilan exhaustif consacré à son implémentation technique, à la logique applicative et à son exploitation opérationnelle.
 
-### 1. Architecture générale des données
+Analyse les éléments suivants :
 
-Identifie les différentes couches de données :
+1. **Organisation du dépôt Git**
+   - Arborescence détaillée des principaux répertoires.
+   - Responsabilités des modules Python/PySpark.
+   - Organisation des scripts KSH.
+   - Organisation des configurations et paramètres.
+   - Bibliothèques internes et dépendances externes.
 
-- Sources.
-- Ingestion.
-- Stockage intermédiaire.
-- Transformation.
-- Historisation.
-- Exposition et consommation.
+2. **Logique applicative**
+   - Points d'entrée des traitements.
+   - Chaînes d'appels entre scripts, fonctions et modules.
+   - Principaux moteurs de traitement.
+   - Mécanismes génériques et traitements spécifiques aux objets.
+   - Patterns de développement et de configuration.
 
-Explique le rôle de chaque couche et les flux de données entre elles.
+3. **Ingestion et transformation**
+   - Mécanismes de réception des fichiers et données.
+   - Lecture, parsing et validation des schémas.
+   - Transformations Spark.
+   - Écriture dans Hive/HDFS.
+   - Gestion des fichiers entrants, archives et rejets.
 
-### 2. Modélisation des données
+4. **Orchestration et exécution**
+   - Rôle des scripts KSH.
+   - Intégration avec Control-M.
+   - Paramètres d'exécution.
+   - Configuration Spark/YARN.
+   - Dépendances entre traitements.
+   - Fréquences identifiables.
+   - Mécanismes d'initialisation, de reprise et de rejeu.
 
-Détermine, à partir de preuves concrètes :
+5. **Qualité des données et monitoring**
+   - Contrôles fonctionnels et techniques existants.
+   - Gestion des doublons et des valeurs nulles.
+   - Contrôles de volumétrie.
+   - Gestion des erreurs et des rejets.
+   - Logs, indicateurs et mécanismes de traçabilité.
+   - Existence éventuelle de tables d'audit ou de monitoring.
+   - Limites des mécanismes actuels.
 
-- Les modèles de données utilisés : relationnel, normalisé, dimensionnel, Data Vault, tables dénormalisées ou autres.
-- Les principes de structuration des entités métier.
-- Les relations entre les entités.
-- Les clés primaires, clés étrangères et clés métier.
-- Les identifiants techniques.
-- Les cardinalités.
-- Les conventions de nommage.
+6. **Industrialisation et déploiement**
+   - GitFlow et pipelines CI/CD.
+   - Tests unitaires et tests d'intégration.
+   - Packaging et gestion des dépendances.
+   - Artifactory et mécanismes de livraison.
+   - Gestion des environnements DEV, REC, PREX et PROD.
+   - Paramétrage spécifique aux environnements.
 
-Si plusieurs modèles coexistent, explique leurs différences et leurs responsabilités respectives.
+7. **Étude technique de traitements représentatifs**
+   - Sélectionne au moins trois chaînes de traitement significatives.
+   - Retrace leur exécution depuis le script KSH jusqu'à l'écriture finale des données.
+   - Identifie les fonctions, paramètres, configurations et tables impliqués.
+   - Explique les principales transformations réalisées.
 
-### 3. Organisation physique des données
+8. **Synthèse technique**
+   - Schéma d'architecture applicative.
+   - Cartographie des principaux modules et traitements.
+   - Particularités techniques de DF7.
+   - Risques, limites et points de vigilance.
+   - Différences techniques avec DF6 et SI3 lorsque celles-ci sont vérifiables.
 
-Identifie :
+Indique la branche et le commit analysés. Appuie chaque constat important sur des références précises aux fichiers et fonctions du dépôt.
 
-- Les bases de données.
-- Les familles de tables.
-- Les conventions de nommage.
-- Les formats de stockage.
-- Le partitionnement.
-- Les tables temporaires et persistantes.
-- Les tables de référence.
-- Les vues et éventuelles tables d'exposition.
+Distingue systématiquement les mécanismes implémentés, les mécanismes effectivement configurés et les éléments dont l'utilisation réelle reste à confirmer.
 
-Présente un inventaire structuré des tables identifiables, en précisant leur rôle et leur granularité.
+Travaille exclusivement en lecture seule : aucune modification, aucun commit, aucun lancement Spark et aucune écriture dans Hive/HDFS.
 
-### 4. Gestion des données et de l'historique
+Ce bilan sera consolidé avec les deux précédents pour constituer un référentiel complet de connaissances sur DF7.
 
-Analyse précisément :
 
-- La logique des tables FULL, DELTA et DELTA_HISTO, lorsqu'elles existent.
-- Les mécanismes de chargement initial et incrémental.
-- La gestion des insertions, modifications et suppressions.
-- Les mécanismes d'historisation et de déduplication.
-- La gestion des dates techniques et fonctionnelles.
-- Les mécanismes de reprise et de rechargement.
 
-Pour chaque mécanisme, explique la logique réelle du code plutôt que de déduire son fonctionnement uniquement à partir du nom des tables.
-
-### 5. Relations avec les autres applications
-
-Identifie les tables ou couches de données destinées à alimenter DF6, DF7 et DF5, lorsque ces dépendances sont vérifiables.
-
-Explique :
-
-- Le grain des données exposées.
-- La structure des données mises à disposition.
-- Les transformations réalisées avant exposition.
-- Les éventuels contrats de données.
-- La relation entre les clés métier SI3 et celles exploitées par DF6, lorsque celle-ci est démontrable.
-
-### 6. Études de cas
-
-Sélectionne deux ou trois objets métier représentatifs et retrace leur parcours complet :
-
-- Structure source.
-- Clés et relations.
-- Tables intermédiaires.
-- Transformations.
-- Historisation.
-- Table finale ou exposition.
-
-Fournis des schémas de modélisation simplifiés avec des exemples fictifs.
-
-### 7. Synthèse
-
-Produis :
-
-- Un schéma global de l'architecture des données.
-- Un tableau récapitulatif des couches et familles de tables.
-- Une synthèse des modèles de données utilisés.
-- Une comparaison architecturale avec DF6, uniquement sur les éléments confirmés.
-- Les particularités et limites de la modélisation SI3.
-
-## Consignes
-
-- Analyse exclusivement en lecture seule.
-- Appuie-toi notamment sur les DDL, configurations, scripts SQL, schémas et traitements.
-- Cite les fichiers et fonctions qui justifient les conclusions.
-- Distingue la structure prévue dans le code du schéma effectivement déployé.
-- Ne suppose pas une modélisation Data Vault sans preuve.
-- Ne répète pas inutilement le catalogue métier du premier bilan.
-- Ne modifie aucun fichier et ne lance aucun traitement.
-- N'expose aucune donnée sensible ni information d'authentification.
-
-Produis directement dans ta réponse un document Markdown détaillé et autonome.
-
-
-
-
-
-
-
-## Emplacement du dépôt à analyser
-
-Chemin : /home/aboukarma-e/[REPERTOIRE_SI3]
-
-Attention : ton répertoire de travail actuel est le dépôt DF6. L'analyse demandée concerne exclusivement le dépôt SI3 indiqué ci-dessus.
-
-## Objectif
-
-Produire un bilan technique exhaustif du code applicatif SI3 afin de comprendre son organisation, son fonctionnement, ses patterns de développement et ses mécanismes d'exécution.
-
-L'objectif est de permettre à un Data Engineer connaissant déjà DF6 de prendre rapidement en main SI3.
-
-### 1. Organisation du dépôt
-
-- Arborescence des principaux répertoires.
-- Rôle des modules et packages.
-- Points d'entrée applicatifs.
-- Fichiers de configuration.
-- Scripts d'exécution.
-- Bibliothèques internes et externes.
-- Séparation des responsabilités.
-
-Présente une arborescence commentée du dépôt.
-
-### 2. Stack technique
-
-Identifie les technologies réellement utilisées :
-
-- Langages.
-- Frameworks.
-- Moteurs de traitement.
-- Moteurs SQL.
-- Systèmes de stockage.
-- Bibliothèques partagées ICDC.
-- Outils de configuration, packaging et déploiement.
-
-Précise le rôle de chaque technologie.
-
-### 3. Logique des traitements
-
-Identifie et explique les principales familles de traitements :
-
-- Ingestion.
-- Création des tables.
-- Chargement.
-- Transformation.
-- Historisation.
-- Contrôles de données.
-- Exposition.
-- Autres traitements spécifiques.
-
-Pour chaque famille, précise :
-
-- Point d'entrée.
-- Paramètres d'exécution.
-- Configuration utilisée.
-- Principaux modules et fonctions.
-- Données lues et écrites.
-- Dépendances.
-- Gestion des erreurs.
-
-### 4. Patterns et mécanismes génériques
-
-Analyse :
-
-- Les traitements génériques et spécifiques.
-- Les mécanismes de paramétrage.
-- L'utilisation éventuelle de configurations JSON, INI, YAML ou autres.
-- La mutualisation du code.
-- Les patterns de chargement.
-- Les mécanismes de mapping des colonnes et des schémas.
-- Les transformations communes aux différents objets.
-- Les bibliothèques et frameworks internes.
-
-Identifie ce qui relève du code propre à SI3 et ce qui relève de bibliothèques partagées.
-
-### 5. Exécution et orchestration
-
-Explique le parcours d'un traitement depuis son déclenchement jusqu'à l'écriture des données :
-
-- Scripts KSH ou autres scripts de lancement.
-- Arguments et variables d'environnement.
-- Soumission Spark/YARN, lorsqu'applicable.
-- Ordonnancement Control-M ou autres mécanismes identifiables.
-- Dépendances entre traitements.
-- Gestion des logs et codes retour.
-- Reprise sur erreur et relance.
-
-Distingue le code source Git du code réellement packagé et déployé.
-
-### 6. Étude de cas de bout en bout
-
-Sélectionne deux ou trois traitements représentatifs.
-
-Pour chacun, retrace précisément :
-
-- La commande ou le point d'entrée.
-- Les configurations chargées.
-- La chaîne des appels de fonctions.
-- La lecture des données.
-- Les transformations.
-- L'écriture finale.
-- Les contrôles et la gestion des erreurs.
-
-Fournis un schéma textuel du flow d'exécution.
-
-### 7. Tests, qualité du code et livraison
-
-Présente les mécanismes existants concernant :
-
-- Tests unitaires et d'intégration.
-- Contrôles automatisés.
-- Logging et monitoring.
-- Gestion des dépendances.
-- Packaging.
-- CI/CD.
-- Déploiement dans les différents environnements.
-
-Ne réalise pas une revue exhaustive de bugs ou une proposition de refactoring.
-
-### 8. Comparaison technique avec DF6
-
-Sur la base des éléments vérifiables, identifie :
-
-- Les technologies communes.
-- Les différences architecturales.
-- Les patterns réutilisés.
-- Les bibliothèques partagées.
-- Les différences dans la logique des traitements.
-- Les différences dans les mécanismes de chargement et d'historisation.
-
-### 9. Guide de prise en main
-
-Indique les principaux fichiers, modules et fonctions qu'un Data Engineer doit lire en priorité pour comprendre et intervenir sur SI3.
-
-Propose un ordre de lecture cohérent.
-
-## Consignes
-
-- Analyse exclusivement en lecture seule.
-- Ne modifie aucun fichier et ne lance aucun traitement.
-- Cite les chemins des fichiers, classes et fonctions importants.
-- Distingue les comportements confirmés dans le code des hypothèses.
-- Ne présume pas que les mécanismes DF6 sont identiques dans SI3.
-- Évite les répétitions avec les bilans fonctionnel et modélisation.
-- N'expose aucune donnée sensible ni information d'authentification.
-
-Produis directement dans ta réponse un bilan Markdown détaillé, autonome et exploitable comme référentiel technique.
 
 
 
