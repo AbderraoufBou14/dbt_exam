@@ -1,131 +1,82 @@
-Dans le cadre du ticket **DF6DFM-75 — Audit Raw Vault DF6**, je prépare une réunion avec la MOA et l'équipe de tests pour présenter les contrôles fonctionnels automatisés et le dashboard Streamlit.
+Dans le cadre du ticket **DF6DFM-75 — Tests fonctionnels automatisés du Raw Vault DF6**, nous avons récemment travaillé sur l'ajout de trois nouveaux `test_id` pour couvrir les besoins de comptage côté source et de comparaison des volumes entre les sources et le Raw Vault.
 
-Le testeur souhaite comprendre la logique des quatre tables d'audit produites par le moteur, afin de pouvoir construire un dashboard de monitoring dans Gamera en PREX et PROD.
+Je souhaite transmettre à ChatGPT un bilan technique et fonctionnel détaillé de cette évolution afin de poursuivre notre collaboration.
 
-Analyse l'état actuel du code du moteur d'audit, de la persistance des résultats et du dashboard Streamlit. Produis un compte rendu détaillé, structuré et autonome, que je transmettrai à ChatGPT pour préparer ma présentation.
+Appuie-toi sur nos échanges précédents, le code actuel, les modifications réalisées et les résultats des tests.
 
-### 1. Présentation générale du moteur d'audit
+### 1. Contexte et besoin fonctionnel
 
-- Objectifs fonctionnels et périmètre couvert.
-- Architecture et fonctionnement général.
-- Exploitation des configurations JSON DF6.
-- Sources de données utilisées et périmètre historique contrôlé.
-- Déroulement d'une exécution, du lancement jusqu'à l'écriture des résultats.
-- Granularité des audits : objet, composant Vault, source et type de contrôle.
+- Quel besoin initial n'était pas couvert par les contrôles existants ?
+- Pourquoi avons-nous ajouté ces nouveaux contrôles ?
+- Quelle est leur complémentarité avec les contrôles de comptage et de qualité déjà existants ?
 
-### 2. Catalogue exhaustif des contrôles automatisés
+### 2. Nouveaux contrôles implémentés
 
-Présente les contrôles actuellement implémentés en distinguant les deux familles : **Comptage et Qualité**.
+Pour chacun des trois nouveaux `test_id`, précise :
 
-Pour chaque contrôle, indique dans un tableau :
-
-- `test_id` exact.
-- Libellé fonctionnel compréhensible par la MOA.
-- Objectif du contrôle.
+- Identifiant exact.
+- Objectif fonctionnel.
 - Composants Data Vault concernés.
-- Règle de vérification et granularité.
-- Signification des statuts OK, KO et ERROR, lorsqu'applicables.
-- Signification exacte du compteur `value`.
-- Exemple fonctionnel simple.
-- Informations disponibles pour investiguer un KO.
+- Population source et population cible.
+- Granularité du comptage et clés utilisées.
+- Algorithme de calcul.
+- Signification de `value` et conditions des statuts OK, KO et ERROR.
+- Informations persistées dans les quatre tables d'audit.
+- Exemple simple avec des données fictives.
 
-Confirme le nombre exact de types de contrôles implémentés.
+Distingue les contrôles réellement nouveaux de ceux qui existaient déjà ou ont été modifiés.
 
-### 3. Modèle de données des quatre tables d'audit
+### 3. Focus approfondi sur SOURCE_COUNT_DELTA_HUB
 
-Analyse en détail :
+Explique en détail :
 
-- `AUDIT_TEST`
-- `AUDIT_RUN`
-- `AUDIT_RESULT`
-- `AUDIT_DETAIL`
+- La logique initialement envisagée.
+- La formule de calcul du delta.
+- Le comportement dans le cas des HUB multisources.
+- La prise en compte des BK simples et composites, des mappings et des filtres source.
+- Les différences éventuelles de périmètre entre les données historiques de la source et celles du HUB.
+- Les difficultés fonctionnelles et techniques réellement rencontrées.
+- Les cas concrets qui ont mis en évidence ces difficultés.
+- Les différentes solutions étudiées, leurs avantages et leurs limites.
+- Les solutions écartées et les raisons de leur abandon.
+- La solution actuellement retenue et son état d'implémentation.
+- Les éventuelles problématiques toujours ouvertes.
 
-Pour chacune, précise :
+Explique notamment dans quelles situations un delta nul peut masquer des différences entre les ensembles de clés source et HUB, et comment ce contrôle s'articule avec `SOURCE_BK_ABSENT_HUB`.
 
-- Nom physique actuel et base Hive.
-- Rôle fonctionnel et technique.
-- Granularité d'un enregistrement.
-- Dictionnaire exhaustif des colonnes : nom, type, signification et exemple fictif.
-- Identifiants, clés logiques et partitions.
-- Relations et cardinalités avec les autres tables.
-- Conditions et mécanismes d'écriture.
-- Gestion de l'historique et des relances.
+### 4. Impacts techniques de cette évolution
 
-Produis également un schéma relationnel des quatre tables.
+- Fichiers et fonctions créés ou modifiés.
+- Modifications apportées à la logique du moteur.
+- Impacts sur `AUDIT_TEST`, `AUDIT_RUN`, `AUDIT_RESULT` et `AUDIT_DETAIL`.
+- Impacts éventuels sur `key_values` et le dashboard Streamlit.
+- Impacts éventuels sur les performances Spark.
+- Compatibilité avec les contrôles existants.
 
-Explique particulièrement les champs `run_id`, `test_id`, `run_date`, `status`, `value`, `source_table_name`, `key_values` et `duplicate_count`, selon leur implémentation réelle.
+### 5. Tests et validations
 
-Précise la différence entre le nombre total d'anomalies détectées et le nombre de détails KO persistés.
+- Tests unitaires ajoutés ou modifiés.
+- Scénarios fonctionnels couverts.
+- Validations réalisées en DEV et via Hue.
+- Résultats obtenus et anomalies constatées.
+- Cas limites restant à tester.
 
-### 4. Exemple complet d'exploitation des quatre tables
+### 6. État actuel des travaux
 
-Construis un scénario représentatif avec des données fictives, montrant :
+Termine par un tableau distinguant :
 
-- Le lancement d'un audit sur un objet.
-- Les enregistrements associés dans les quatre tables.
-- Un contrôle OK et un contrôle KO.
-- La navigation du résultat global jusqu'aux anomalies individuelles.
-- La lecture des clés métier, des HK, des HDIFF et des diagnostics, lorsque disponibles.
+- Travaux terminés et validés.
+- Travaux implémentés mais restant à valider.
+- Décisions techniques prises.
+- Problématiques non résolues.
+- Prochaines étapes envisagées.
 
-Fournis les requêtes SQL permettant de retrouver ces informations en reliant correctement les tables.
+### Consignes
 
-### 5. Dashboard Streamlit actuel
+Produis un compte rendu Markdown détaillé, autonome et factuel.
 
-Présente les fonctionnalités réellement implémentées dans chaque espace :
+Ne te limite pas à décrire la dernière version du code : restitue également le cheminement de notre réflexion, les difficultés rencontrées et les arbitrages effectués, particulièrement autour de `SOURCE_COUNT_DELTA_HUB`.
 
-- Vue globale.
-- Analyse d'un objet.
-- Lancement et suivi.
-- Synthèse par famille et type de contrôle.
+Distingue clairement les faits vérifiés, les hypothèses, les décisions et les propositions non implémentées.
 
-Pour chaque fonctionnalité, explique :
-
-- Les informations affichées.
-- Les tables et colonnes exploitées.
-- Les règles de calcul des indicateurs.
-- Les filtres disponibles.
-- Le parcours utilisateur pour identifier et investiguer une anomalie.
-
-Explique notamment la logique de sélection des derniers runs, les agrégations par objet et par contrôle, ainsi que la gestion des objets non audités.
-
-### 6. Exploitation des résultats dans Gamera en PREX et PROD
-
-Indépendamment de la technologie Streamlit, identifie les informations que les quatre tables permettent de restituer dans un outil de monitoring externe :
-
-- Indicateurs globaux de qualité.
-- Couverture des audits.
-- Suivi des objets OK, KO, ERROR et non audités.
-- Résultats par famille et type de contrôle.
-- Historique et évolution des anomalies.
-- Identification des régressions potentielles.
-- Consultation des détails KO.
-
-Fournis quelques requêtes SQL représentatives et explique les précautions d'agrégation, de granularité, de partitionnement et de sélection des runs.
-
-Distingue les fonctionnalités propres à Streamlit de celles reproductibles directement à partir des quatre tables.
-
-Identifie les prérequis, limites et questions à clarifier avant une exploitation en PREX et PROD. Ne suppose aucune capacité de Gamera qui ne soit pas documentée.
-
-### 7. Synthèse fonctionnelle destinée à la MOA et aux testeurs
-
-Résume avec un vocabulaire accessible :
-
-- Ce que le moteur contrôle.
-- Ce qu'un résultat OK ou KO signifie réellement.
-- Comment interpréter et investiguer les anomalies.
-- Ce que le dispositif apporte aux équipes de recette et de monitoring.
-- Ce qu'il ne permet pas de garantir.
-- Les points restant à valider avant son exploitation en PREX et PROD.
-
-### Consignes impératives
-
-- Analyse uniquement en lecture seule.
-- Appuie-toi sur le code actuel et non uniquement sur les anciens documents de contexte.
-- Vérifie les schémas physiques DEV en lecture seule si accessibles.
-- Distingue les faits vérifiés dans le code, les observations en DEV et les points non vérifiés.
-- Cite les fichiers et fonctions qui justifient les principales informations techniques.
-- Concentre-toi sur le moteur d'audit, les quatre tables et le dashboard, sans refaire une analyse globale du dépôt DF6.
-- Ne modifie aucun fichier du projet, ne lance aucun audit Spark, ne crée aucune table et n'effectue aucun commit.
-- N'expose aucune donnée métier réelle sensible.
-
-Produis un compte rendu Markdown détaillé, autonome et directement exploitable pour préparer la réunion. Restitue-le directement dans ta réponse, sans créer de fichier dans le dépôt Git.
+Travaille exclusivement en lecture seule. Ne modifie aucun fichier, ne lance aucun traitement et n'effectue aucun commit.
