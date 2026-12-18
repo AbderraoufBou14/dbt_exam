@@ -81,17 +81,7 @@ Ce bilan sera transmis à un autre assistant pour enrichir notre référentiel d
 
 
 
-
-
-
-
-
-
-*****************
-
-
-
-
+**************
 
 
 **Emplacement du dépôt DF5 :** `/home/aboukarma-e/df5` (à adapter si nécessaire).
@@ -215,7 +205,7 @@ Justifie les constats par des références précises au code et distingue les fa
 
 Indique la branche et le commit analysés.
 
-Travaille exclusivement en lecture seule, sans modification ni exécution de traitements.
+Travaille exclusivement en lecture seule, sans modification ni exécution de traitements. 
 
 
 
