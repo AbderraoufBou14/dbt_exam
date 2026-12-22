@@ -1,59 +1,255 @@
-# Bilan DF6DFM-75 — suppression des `SOURCE_COUNT_DELTA_*` et fix `pyproject.toml`
+# DF6DFM-75 — Simplification et rationalisation du fichier de tests unitaires
 
-Aucune exécution cluster (Spark/YARN/Hive) lancée, aucun commit effectué — les modifications sont dans le working tree pour revue.
+Nous venons de terminer la suppression des quatre contrôles SOURCE_COUNT_DELTA_* du moteur d'audit.
 
-## A. Modifications réalisées
+Le moteur comporte désormais 27 test_id fonctionnels et les 90 tests unitaires du moteur ont été validés lors de la dernière intervention.
 
-| Fichier | Changement | +/- |
-|---|---|---|
-| `src/Tools/raw_vault_tests/control_logic.py` | Suppression de `_run_source_delta_controls` (fonction + commentaire, 100 lignes), de son appel dans `execute_counting_controls`, et de `_left_anti_keys` (anti-jointure utilisée exclusivement par les DELTA) | −110 |
-| `src/Tools/raw_vault_tests/audit_store.py` | Suppression des 4 test_id DELTA dans `DETAIL_ON_FAILURE_TEST_IDS` (les ABSENT restent enregistrés) | −4 |
-| `pyproject.toml` | Suppression du `version="0.0.24"` dupliqué (ligne 8 du merge) | −1 |
-| `test/test_json_generation_tool/test_raw_vault_counting_controls.py` | 3 tests DELTA supprimés ; 9 tests de non-régression ajoutés + helpers (`DELTA_TEST_IDS`, `assert_no_delta_results`, `write_hub_single_source_config`, `hub_dataframe_with_bks`) | +309/−46 |
+Je souhaite maintenant simplifier et réduire significativement la taille du fichier :
 
-**Justifications** :
-- Version retenue **0.0.25** : c'est le parent branche `9cedb59` qui la porte (release `d6c27cf` = 0.0.24), et le packaging de la branche produit `bin/df6-0.0.25_venv`. Aucune montée de version arbitraire. TOML validé avec `tomllib` (python3.11) : `version = 0.0.25`.
-- `_hub_bk_composite_expression` **conservée** : encore utilisée par `SOURCE_BK_ABSENT_HUB` (`_run_source_hub_controls`). Idem pour `_source_bk_composite_expression`, `count_distinct`, `source_hash_key_expression`, `source_hdiff_expression` (tous utilisés par les contrôles conservés — vérifié par grep, aucun nom orphelin).
-- Caches/persistances (lots 2/3 : persist HUB, union des détails persistée une fois) **conservés** : utilisés par les autres contrôles.
-- `models.py`, `config_loader.py`, `engine.py`, `controls.py`, `__init__.py`, `analyzer.py` : inspectés, **aucune référence DELTA**, aucune modification (pas de refactoring).
-- Schémas des 4 tables AUDIT, partitionnement, écritures append, dédup `AUDIT_TEST`, statut global ERROR>KO>OK : **inchangés**. Aucune donnée historique supprimée/purgée.
+test/test_json_generation_tool/test_raw_vault_counting_controls.py
 
-## B. Inventaire final des contrôles
+Ce fichier dépasse actuellement les 3 000 lignes.
 
-Méthode de comptage : test_id distincts produits par le moteur (patterns dans `control_logic.py`).
+L'objectif est de conserver uniquement les tests nécessaires, pertinents et représentatifs des comportements du moteur, tout en supprimant les redondances et la complexité inutile.
 
-| Famille | Avant | Après |
-|---|---|---|
-| Comptages vault `{HUB,LINK,SAT,MAS}_{COUNT_GLOBAL,COUNT_DISTINCT,DUPLICATES}` | 12 | 12 |
-| Comptages source `SOURCE_COUNT_GLOBAL`, `SOURCE_COUNT_DISTINCT` (par paire cible/source) | 2 | 2 |
-| Contrôles ABSENT source→vault (6) + intégrité vault (7) | 13 | 13 |
-| **`SOURCE_COUNT_DELTA_{HUB,LINK,SAT,MAS}`** | **4** | **0 (supprimés)** |
-| **Total test_id** | **31** | **27** |
+Tu peux procéder directement à l'analyse, aux modifications et aux validations locales.
 
-Suppression exclusive des 4 DELTA ; tous les autres contrôles conservés fonctionnellement identiques.
+## 1. Analyse des tests existants
 
-## C. Impacts performances (théoriques, aucune mesure inventée)
+Avant toute modification, analyse l'intégralité du fichier de tests et identifie :
 
-Actions Spark supprimées par exécution (uniquement dans l'ancien bloc DELTA) : par hub — unions de populations sources, 2 `count_distinct`, anti-jointure vault→source + `groupBy/count` + `count()` des détails ; par paire LINK/SAT/MAS — 2 `count_distinct`, anti-jointure null-safe, agrégats et détails. S'y ajoute la production des détails DELTA positifs (plafonnés à 1000) et leur persistance. Les comptages `SOURCE_COUNT_*` et `*_COUNT_*` restent inchangés (mêmes actions qu'avant).
+- Les tests indispensables à la validation fonctionnelle du moteur.
+- Les tests de non-régression associés aux anomalies précédemment rencontrées.
+- Les tests couvrant des cas limites pertinents.
+- Les tests redondants ou presque identiques.
+- Les tests vérifiant plusieurs fois un même comportement.
+- Les tests devenus inutiles après suppression des DELTA.
+- Les tests excessivement détaillés par rapport à leur valeur fonctionnelle.
+- Les tests portant sur des détails internes d'implémentation sans réelle valeur de non-régression.
+- Les répétitions dans les jeux de données Spark, configurations JSON, fixtures, helpers et assertions.
 
-## D. Résultats des validations
+Utilise l'état actuel du working tree comme référence, y compris les modifications non commitées de notre dernière intervention.
 
-- **Moteur** `test_raw_vault_counting_controls.py` : **90 passed** (3 batches de 30 : 103 s / 129 s / 176 s ; 84 − 3 DELTA + 9 nouveaux). Couvre les cas 1-8 demandés : absence des 4 DELTA (résultats + détails + `AUDIT_*` + `DETAIL_ON_FAILURE_TEST_IDS`), cas 2 (600/1000, aucun KO), cas 3 (10 BK manquantes → KO + 10 détails), cas 4 (compensation de cardinalités toujours détectée par ABSENT), cas 5 (multi-sources même objet), cas 6 (LINK/SAT/MAS), cas 7 (erreur technique isolée en ERROR, poursuite), cas 8 (persistance, statuts, `category="COUNT"`).
-- **Analyzer** `test_rawVaultTestsAnalyzer.py` : **7 passed**.
-- **Dashboard** `test_dashboard_app.py` : **97 passed** (code et tests non modifiés).
-- `py_compile` sur les 7 modules du moteur : OK. `tomllib` sur `pyproject.toml` : OK.
-- isort : le isort local 5.13.2 rejette aussi des fichiers **non modifiés** (`engine.py`, version HEAD de `control_logic.py`) — dérive de version vs isort 8 du CI ; le diff ne touche **aucun bloc d'imports** (2 hunks de suppression pure dans `control_logic.py`), donc conformité isort-8 préservée. À confirmer par le job CI `dx_py_code_formatting`.
-- Références `SOURCE_COUNT_DELTA` restantes : uniquement les tests de non-régression (justifiées), le dashboard (hors périmètre, inchangé — il sait déjà afficher les anciennes lignes DELTA historiques), `test_dashboard_app.py` (inchangé), et `bin/df6-0.0.25_venv/` (artefact généré non suivi, hors périmètre).
-- **Non exécutés** : le reste de la suite dépôt (349 tests au total) — `test_createJson*` / `test_raw*` n'importent pas le moteur (vérifié par grep) ; aucun lancement Spark/YARN/Hive.
+## 2. Travail de simplification attendu
 
-## E. Compatibilité
+### Suppression des tests inutiles
 
-- Schémas AUDIT, partitionnement `run_date`, modes d'écriture : inchangés. Anciens runs/lignes DELTA dans Hive **préservés** (append-only, aucune purge) et toujours lisibles par le dashboard.
-- Dashboard en lecture seule : `data.py` agrège génériquement par `test_id` (pas de filtre codé en dur sur DELTA) ; les branches DELTA de `app.py` sont de simples préfixes qui ne se déclencheront plus sur les nouveaux runs. **Aucune incompatibilité détectée** ; aucun correctif dashboard nécessaire dans cette intervention.
-- Exécutions `-b all` / objet / multi : inchangées (KSH non modifié). Packaging : `pyproject.toml` valide, version 0.0.25 cohérente avec `bin/df6-0.0.25_venv`.
+Supprime les tests dont la couverture fonctionnelle est déjà assurée par d'autres tests.
 
-## F. État final du dépôt
+Supprime les scénarios obsolètes, les duplications et les variantes qui n'apportent aucune garantie fonctionnelle supplémentaire.
 
-- Branche `feature/test_75_qualité_de_données`, départ `8179d82d1e11…`. `git status` : 4 fichiers modifiés (`pyproject.toml`, `audit_store.py`, `control_logic.py`, `test_raw_vault_counting_controls.py`) + `?? df6-data/` (non suivi, intouché). **Aucun commit/push/branche.**
-- Diff : 309 insertions, 161 suppressions, 4 fichiers, aucun fichier hors périmètre.
-- Avant commit : revue du diff + re-run CI (isort 8, pytest). Hors périmètre mais à signaler : le venv déployé `bin/` contient encore l'ancien moteur (resync au prochain packaging via `shellapp/packaging.KSH`), l'écart `Pattern_vault_utils` 2.0.4 (tests) vs 2.1.2 (pyproject), et le flag KSH mort `--show-sat-source-join` — laissés tels quels conformément au §5. Aucun blocant constaté.
+Ne conserve pas plusieurs tests distincts lorsqu'un seul scénario représentatif ou un test paramétré suffit à garantir le même comportement.
+
+### Mutualisation et paramétrisation
+
+Utilise lorsque cela est pertinent :
+
+- pytest.mark.parametrize.
+- Des fixtures simples et réutilisables.
+- Des helpers communs pour la construction des configurations JSON.
+- Des helpers communs pour la création des DataFrames.
+- Des fonctions communes pour récupérer et vérifier les résultats des contrôles.
+- Des assertions mutualisées lorsque leur logique est identique.
+
+Réduis les répétitions de code entre les tests HUB, LINK, SAT et MAS.
+
+Évite cependant de créer des abstractions complexes qui rendraient les tests difficiles à comprendre.
+
+### Simplification des jeux de données
+
+Privilégie des jeux de données synthétiques minimaux.
+
+- Utilise uniquement les colonnes nécessaires au scénario.
+- Réduis le nombre de lignes lorsque le volume n'est pas le comportement testé.
+- Évite les configurations JSON inutilement longues.
+- Évite de reconstruire plusieurs fois les mêmes données.
+- Conserve les types, les valeurs NULL et les particularités nécessaires aux cas métier.
+
+Par exemple, un scénario utilisant 600 BK sources et 1 000 BK HUB peut être réduit à 3 BK sources et 5 BK HUB si le comportement testé reste strictement identique.
+
+Conserve les volumes réels nécessaires aux tests de plafonnement ou de seuils.
+
+### Nettoyage du code
+
+Supprime également :
+
+- Les imports inutilisés.
+- Les helpers devenus orphelins.
+- Les fixtures inutilisées.
+- Les constantes obsolètes.
+- Les commentaires redondants.
+- Les assertions répétitives sans valeur supplémentaire.
+
+## 3. Couverture fonctionnelle à préserver impérativement
+
+La simplification doit conserver une couverture pertinente des familles suivantes.
+
+### Configurations
+
+- Lecture des configurations JSON.
+- Résolution des sources et des cibles.
+- Mappings et filtres.
+- Résolution des tables historiques.
+- Gestion des configurations multi-sources.
+
+### Comptages
+
+- COUNT_GLOBAL et COUNT_DISTINCT côté Vault.
+- SOURCE_COUNT_GLOBAL et SOURCE_COUNT_DISTINCT.
+- Respect des clés d'unicité HUB, LINK, SAT et MAS.
+- Gestion des tables vides.
+
+### Unicité et intégrité référentielle
+
+- Détection des doublons.
+- Relations HUB, LINK, SAT et MAS.
+- Détection des clés orphelines.
+
+### Complétude SOURCE → VAULT
+
+- Présence de toutes les clés attendues.
+- Détection des clés et tuples manquants.
+- HUB partagé contenant davantage de clés que la source.
+- Compensation des cardinalités avec des clés manquantes.
+- Plusieurs sources déclarées dans un même objet.
+
+### Cas techniques sensibles
+
+- Business Keys composites.
+- Gestion des NULL et valeurs par défaut.
+- Hash Keys et Hash Diff.
+- Discriminants MAS.
+- Comparaisons null-safe.
+- Diagnostics HDIFF.
+- Identification des colonnes divergentes.
+
+### Gestion des résultats
+
+- Statuts OK, KO et ERROR.
+- Priorité des statuts.
+- Isolation des erreurs techniques.
+- Poursuite de l'audit après erreur individuelle.
+- Persistance et cohérence des résultats.
+- Plafonnement des détails.
+- Déduplication du catalogue lorsque cette logique est couverte par le fichier.
+
+### Suppression des DELTA
+
+Conserve une vérification de non-régression garantissant l'absence des quatre SOURCE_COUNT_DELTA dans les nouvelles exécutions.
+
+Évite de multiplier les tests exclusivement consacrés à cette suppression lorsque les mêmes garanties peuvent être centralisées.
+
+Accorde une attention particulière aux neuf tests ajoutés lors de la dernière intervention : vérifie lesquels peuvent être intégrés aux scénarios existants, mutualisés ou simplifiés.
+
+## 4. Objectif de réduction
+
+Cherche une réduction réelle et significative de la taille du fichier, idéalement de 30 à 50 % si cela est possible sans dégrader les garanties fonctionnelles.
+
+Cette cible est indicative.
+
+Le nombre de tests peut diminuer si les scénarios supprimés sont réellement redondants.
+
+La conservation artificielle des 90 tests actuels n'est pas un objectif.
+
+En revanche :
+
+- Ne supprime pas un test pertinent pour atteindre un objectif de réduction.
+- Ne supprime pas une assertion importante simplement pour raccourcir le code.
+- Ne déplace pas artificiellement du code dans d'autres fichiers.
+- Ne compacte pas excessivement le formatage.
+- Ne remplace pas la complexité actuelle par une nouvelle sur-ingénierie des fixtures et helpers.
+- Ne considère pas deux tests comme équivalents uniquement parce qu'ils exécutent les mêmes lignes de code.
+
+Privilégie un fichier lisible, organisé et facilement maintenable par un autre Data Engineer.
+
+## 5. Périmètre strict de modification
+
+Modifie uniquement :
+
+test/test_json_generation_tool/test_raw_vault_counting_controls.py
+
+Ne modifie aucun autre fichier.
+
+En particulier, ne touche pas :
+
+- Au moteur d'audit dans src/Tools/raw_vault_tests/.
+- Au dashboard et à ses tests.
+- Aux tests de l'Analyzer.
+- Aux autres tests applicatifs.
+- Au pyproject.toml.
+- Aux configurations JSON applicatives.
+- Au KSH.
+- Aux dépendances.
+- Aux configurations CI/CD.
+- Au venv.
+- Au répertoire df6-data/.
+
+Préserve toutes les modifications locales réalisées lors de l'intervention précédente.
+
+Ne modifie pas les seuils de couverture.
+
+N'utilise pas skip, xfail ou des mocks artificiels pour contourner les validations existantes.
+
+## 6. Validations obligatoires
+
+Avant modification, relève l'état de référence :
+
+- Nombre de lignes.
+- Nombre de fonctions de tests.
+- Nombre de cas collectés par pytest.
+- Nombre de fixtures et helpers.
+- Couverture du moteur si l'outillage local le permet.
+
+Après modification :
+
+- Exécute l'intégralité des tests du fichier simplifié.
+- Vérifie que tous les tests conservés passent.
+- Vérifie la couverture avant et après lorsque cela est possible.
+- Vérifie que chacun des 27 test_id conserve une couverture pertinente ou signale les lacunes existantes.
+- Vérifie les comportements métier sensibles indépendamment du taux de couverture des lignes.
+- Vérifie la syntaxe et la qualité statique du fichier.
+- Vérifie le respect des conventions de formatage du projet.
+- Vérifie le git diff avant/après cette intervention.
+
+Les tests PySpark locaux sur données synthétiques sont autorisés.
+
+Ne lance aucun traitement Spark sur le cluster, aucune campagne d'audit applicative et aucune requête sur les bases partagées.
+
+Si certaines validations sont impossibles, indique-le explicitement.
+
+## 7. Bilan final attendu
+
+Fournis un bilan synthétique avec le tableau suivant :
+
+| Indicateur | Avant | Après | Évolution |
+|---|---:|---:|---:|
+| Nombre de lignes | | | |
+| Fonctions de tests | | | |
+| Cas collectés par pytest | | | |
+| Fixtures | | | |
+| Helpers | | | |
+| Tests réussis | | | |
+| Tests échoués | | | |
+| Couverture du moteur | | | |
+| Durée d'exécution comparable | | | |
+
+Présente également :
+
+- Les principales simplifications réalisées.
+- Les redondances supprimées.
+- Les tests fusionnés et paramétrés.
+- Les tests supprimés avec justification et indication du scénario restant qui couvre leur comportement.
+- Les tests de non-régression conservés.
+- Les éventuelles différences de couverture.
+- Les risques résiduels.
+- Le résultat de git status.
+
+Si une perte de couverture fonctionnelle est identifiée, corrige-la avant de terminer.
+
+## 8. Consigne finale
+
+Ne réalise aucun commit, push, merge, rebase ou changement de branche.
+
+Laisse les modifications dans le working tree pour notre revue.
+
+Notre objectif est d'obtenir une suite de tests proportionnée à notre moteur d'audit, robuste, concise et maintenable, en conservant uniquement ce qui apporte une véritable garantie fonctionnelle ou technique.
